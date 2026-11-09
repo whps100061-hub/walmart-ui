@@ -15,3 +15,20 @@ const windowResult=vm.runInContext(`(()=>{
 })()`,ctx);
 assert.deepEqual(Array.from(windowResult),[8,4,true,2,true]);
 console.log('PASS: history and forecast windows, end-of-series cutoff, model values');
+ctx.document.querySelector=el;
+vm.runInContext(fs.readFileSync('dist/explore.js','utf8'),ctx);
+vm.runInContext(`page='explore';render()`,ctx);
+assert.match(el('content').innerHTML,/選擇要分析的表格/);
+const report=vm.runInContext(String.raw`(()=>{
+  const data=decodeTable('部門;銷售;目標;備註\r\n甲;120;100;"活動,含""引號""\n次日"\r\n乙;-4;0;退貨\r\n甲;;40;待補','業績.csv');
+  for(const format of ['csv','tsv','json']){
+    const copy=decodeTable(encodedTable(data.columns,data.records,format),'out.'+format);
+    if(JSON.stringify(copy.records)!==JSON.stringify(data.records))throw Error(format+' round trip');
+  }
+  dataset=data;settings={group:0,metric:1,compare:2,query:'甲',offset:0};
+  const g=selection(data,settings).ranked[0];render();
+  return [g.count,g.valid,g.value,g.pairDelta,g.pairs];
+})()`,ctx);
+assert.deepEqual(Array.from(report),[2,1,120,20,1]);
+assert.match(el('content').innerHTML,/活動,含&quot;引號/);
+console.log('PASS: custom columns, three file formats, quoted multiline cells, filtered comparisons and missing values');

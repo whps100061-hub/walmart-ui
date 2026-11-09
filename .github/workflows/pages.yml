@@ -22,7 +22,7 @@ jobs:
       - run: node check.cjs
       - name: Verify site files
         run: |
-          for file in index.html style.css app.js notebook-forecast.png; do
+          for file in index.html style.css app.js explore.js notebook-forecast.png; do
             test -s "dist/$file" || exit 1
           done
       - uses: actions/upload-pages-artifact@v4
@@ -47,3 +47,4 @@ jobs:
       - name: Publish site
         id: publish
         uses: actions/deploy-pages@v4
+
