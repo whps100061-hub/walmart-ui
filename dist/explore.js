@@ -93,7 +93,7 @@ function renderExplorer() {
   $('subtitle').textContent='選擇要比較的欄位，查看各組總量與差異。';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   if(!dataset){
-    $('content').innerHTML='<section class="card upload-box"><h2>選擇要分析的表格</h2><p>支援 Excel（XLSX、XLS）、CSV、TSV、JSON。</p><button class="primary" onclick="$(\'file\').click()">匯入資料</button></section>';return;
+    $('content').innerHTML='<section class="card upload-box"><h2>選擇要分析的表格</h2><p>支援 Excel（XLSX、XLS）、CSV、TSV、JSON。</p><button class="primary" onclick="openImport()">匯入資料</button></section>';return;
   }
   const {columns}=dataset;
   const {visible,ranked}=selection(dataset,settings);
