@@ -32,3 +32,42 @@ const report=vm.runInContext(String.raw`(()=>{
 assert.deepEqual(Array.from(report),[2,1,120,20,1]);
 assert.match(el('content').innerHTML,/活動,含&quot;引號/);
 console.log('PASS: custom columns, three file formats, quoted multiline cells, filtered comparisons and missing values');
+ctx.XLSX=require('./dist/vendor/xlsx.full.min.js');
+ctx.TextDecoder=TextDecoder;
+el('wizard').showModal=function(){this.open=true};
+el('wizard').close=function(){this.open=false};
+vm.runInContext(fs.readFileSync('dist/import.js','utf8'),ctx);
+async function checkImportFlow(){
+  el('import').onclick();
+  assert.equal(el('wizard').open,true);
+  el('encoding').value='utf-8';
+  const bytes=Buffer.from('部門,銷售,目標\n甲,120,100\n乙,80,90');
+  ctx.testFile={name:'業績.csv',size:bytes.length,arrayBuffer:async()=>bytes};
+  await vm.runInContext('loadImport(testFile)',ctx);
+  assert.match(el('import-preview').innerHTML,/確認匯入並分析/);
+  el('mode').value='general';
+  el('apply').onclick();
+  assert.equal(el('wizard').open,false);
+  assert.equal(vm.runInContext('dataset.records.length',ctx),2);
+  const book=ctx.XLSX.utils.book_new();
+  ctx.XLSX.utils.book_append_sheet(book,ctx.XLSX.utils.aoa_to_sheet([['部門','銷售'],['甲',120]]),'營收');
+  for(const bookType of ['xlsx','biff8']){
+    el('import').onclick();
+    el('sheet').value='0';
+    const file=ctx.XLSX.write(book,{type:'buffer',bookType});
+    ctx.testFile={name:'營收.'+(bookType==='xlsx'?'xlsx':'xls'),size:file.length,arrayBuffer:async()=>file};
+    await vm.runInContext('loadImport(testFile)',ctx);
+    assert.match(el('import-preview').innerHTML,/營收/);
+    el('mode').value='general';
+    el('apply').onclick();
+    assert.equal(vm.runInContext('dataset.records[0][1]',ctx),'120');
+  }
+  el('import').onclick();
+  ctx.testFile={name:'錯誤.pdf',size:20};
+  await vm.runInContext('loadImport(testFile)',ctx);
+  assert.match(el('dialog-error').textContent,/支援 XLSX/);
+  assert.equal(el('import-preview').innerHTML,'');
+  assert.equal(vm.runInContext('dataset.records[0][1]',ctx),'120');
+  console.log('PASS: import button → CSV/XLSX/XLS preview → confirm → analysis; persistent error preserves prior dataset');
+}
+checkImportFlow().catch(error=>{console.error(error);process.exitCode=1});
