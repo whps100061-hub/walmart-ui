@@ -70,4 +70,24 @@ async function checkImportFlow(){
   assert.equal(vm.runInContext('dataset.records[0][1]',ctx),'120');
   console.log('PASS: import button → CSV/XLSX/XLS preview → confirm → analysis; persistent error preserves prior dataset');
 }
+const lstmCheck=vm.runInContext(`(()=>{
+  const original=rows;
+  $('model').value='LSTM';
+  page='overview';render();
+  const chart= $('content').innerHTML.includes('LSTM-Q');
+  page='models';render();
+  const compare=$('content').innerHTML.includes('<td>LSTM-Q</td>');
+  const csv=encodedTable(Object.keys(rows[0]),rows.map(r=>Object.values(r)),'csv');
+  const imported=validateCSV(csv);
+  const retained=imported[0].P50_LSTM===rows[0].P50_LSTM;
+  rows=original.map(({P10_LSTM,P50_LSTM,P90_LSTM,...r})=>r);
+  options();
+  const fallback=$('model').value==='LGBM';
+  const unavailable=$('model').innerHTML.includes('LSTM-Q（未提供預測資料）');
+  const legacy=validateCSV(encodedTable(Object.keys(rows[0]),rows.map(r=>Object.values(r)),'csv')).length;
+  rows=original;options();
+  return [chart,compare,retained,fallback,unavailable,legacy];
+})()`,ctx);
+assert.deepEqual(Array.from(lstmCheck),[true,true,true,true,true,216]);
+console.log('PASS: LSTM chart, comparison, import/export, and legacy two-model fallback');
 checkImportFlow().catch(error=>{console.error(error);process.exitCode=1});
