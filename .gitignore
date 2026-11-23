@@ -5,3 +5,7 @@ node_modules/
 kaggle.json
 *.zip
 *.csv
+.venv/
+.runs/
+__pycache__/
+research/

@@ -20,9 +20,10 @@ jobs:
         with:
           node-version: '24'
       - run: node check.cjs
+      - run: node tests/pipeline-check.cjs
       - name: Verify site files
         run: |
-          for file in index.html style.css app.js explore.js import.js vendor/xlsx.full.min.js; do
+          for file in index.html style.css app.js explore.js import.js pipeline.js vendor/xlsx.full.min.js; do
             test -s "dist/$file" || exit 1
           done
       - uses: actions/upload-pages-artifact@v4

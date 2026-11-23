@@ -1,0 +1,8 @@
+.git
+.venv
+.runs
+.openai
+research
+tests
+*.zip
+*.csv
