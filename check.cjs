@@ -2,6 +2,8 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const els=new Map();function el(id){if(!els.has(id)){let value=['model'].includes(id)?'LGBM':'';els.set(id,{value,style:{},options:[{value:'LGBM'}],classList:{toggle(){}},click(){},innerHTML:''})}return els.get(id)}
 const ctx=vm.createContext({document:{getElementById:el,querySelectorAll:()=>[]},console,Map,Set,Date,Blob,URL,setTimeout,clearTimeout,window:{}});
 vm.runInContext(fs.readFileSync('dist/app.js','utf8'),ctx);
+assert.equal(vm.runInContext('rows.length',ctx),0);
+vm.runInContext(fs.readFileSync('tests/fixture.js','utf8'),ctx);
 assert.match(el('content').innerHTML,/銷售趨勢與預測區間/);
 for(const page of ['segments','models','data','flow']){vm.runInContext(`page='${page}';render()`,ctx);assert.ok(el('content').innerHTML.length>300)}
 const result=vm.runInContext(String.raw`(()=>{const cols=Object.keys(rows[0]);const csv=[cols.join(','),...rows.map(r=>cols.map(k=>r[k]).join(','))].join('\n');const parsed=validateCSV(csv);let duplicate=false;try{validateCSV(csv+'\n'+csv.split('\n')[1])}catch(e){duplicate=true}const before=metrics(parsed,'LGBM');$('store').value='1';$('dept').value='2';const count=filtered().length;return {length:parsed.length,duplicate,count,mae:before.mae}})()`,ctx);
@@ -90,4 +92,29 @@ const lstmCheck=vm.runInContext(`(()=>{
 })()`,ctx);
 assert.deepEqual(Array.from(lstmCheck),[true,true,true,true,true,216]);
 console.log('PASS: LSTM chart, comparison, import/export, and legacy two-model fallback');
+const formalCheck=vm.runInContext(`(()=>{
+  const original=rows, oldCutoff=cutoff;
+  ['store','dept','xyz'].forEach(k=>$(k).value='');
+  cutoff='';
+  const groups=scopeForecasts('LSTM');
+  const total=g=>g.records.reduce((s,r)=>s+r.P50_LSTM,0);
+  const balance=Math.abs(total(groups[0])-groups.slice(1).reduce((s,g)=>s+total(g),0))<0.0001;
+  $('store').value='2';$('dept').value='3';$('model').value='LSTM';
+  const exported=queryExport();
+  const isolated=exported.records.every(r=>r[0]===2 && r[1]===3) && exported.records.length===4;
+  rows=filtered().map((r,i)=>({...r,Weekly_Sales:i>=20?null:r.Weekly_Sales}));
+  const csv=encodedTable(Object.keys(rows[0]),rows.map(r=>Object.values(r)),'csv');
+  rows=validateCSV(csv);
+  const window=weeklyWindow(rows,'LSTM');
+  const metric=metrics(rows,'LSTM').mae;
+  const observed=metrics(rows.slice(0,20),'LSTM').mae;
+  page='overview';render();
+  const noInvalid=!/NaN|Infinity/.test($('content').innerHTML);
+  const future=window.next[0].date===rows[20].Date && rows[20].Weekly_Sales===null;
+  const noActualChart=decisionChart([],window.next);
+  rows=original;cutoff=oldCutoff;
+  return [balance,isolated,future,metric===observed,noInvalid,!/NaN|Infinity/.test(noActualChart)];
+})()`,ctx);
+assert.deepEqual(Array.from(formalCheck),[true,true,true,true,true,true]);
+console.log('PASS: overall equals XYZ totals, isolated store/department export, future missing actuals excluded from metrics');
 checkImportFlow().catch(error=>{console.error(error);process.exitCode=1});

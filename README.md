@@ -1,32 +1,41 @@
-# Walmart 需求預測與資料分析工作台
+# Walmart 決策分析工作台 V2.0
 
-依據 `walmart_forecast曾暐翔用 (1).zip` 內 Notebook 製作。原始壓縮檔未更動。
+正式版不附帶示範資料。開啟後請匯入實際模型輸出；資料只保留在瀏覽器記憶體，重新整理後需重新匯入，不會上傳至伺服器。
 
 ## 開啟
 
-直接以瀏覽器開啟 `dist/index.html`，或在此資料夾執行 `node server.cjs` 並開啟 http://127.0.0.1:4173 。不需安裝套件。
+公開網址：https://whps100061-hub.github.io/walmart-ui-demo/
 
-## 功能
+也可直接開啟 dist/index.html，或執行 node server.cjs 後開啟 http://127.0.0.1:4173 。不需安裝套件。
 
-- 繁體中文響應式儀表板；分店、部門、XYZ 與模型篩選。
-- 以測試期週序回看：預設前 8 週實績與後 4 週預測，可調整起始週及期數；同步比較週均銷售、變化率與預測最高週。
-- XYZ 時序分布、模型比較（MAE、Pinball P50、Coverage、MIS80）、CSV 下載。
-- 匯入 Notebook 的 predictions.csv。基本 HW/LGBM 欄位必填，完整 LSTM 分位數欄位為選填。
-- 匯入驗證欄位、有限數值、日期、分位數順序、重複鍵與分群一致性。
+## 預測與查詢
 
-內建 3 店 × 3 部門 × 24 週示範資料，非真實模型結果。資料只存在頁面記憶體，重新整理後重設。CSV 不上傳至伺服器。
+- 同時呈現整體、X、Y、Z 四組預測，依所選門市及部門彙總，可分別下載各組逐週 CSV。
+- 可篩選單一門市、部門、XYZ 與 HW、LightGBM、LSTM 模型；部門選項隨門市更新。
+- 查詢明細可翻頁，下載此查詢 CSV 包含該範圍全部預測列。
+- 預設顯示前 8 週歷史與後 4 週預測，可調整預測起始週和期數。
+- 未來 Weekly_Sales 可留空；預設從第一個實績不完整週開始顯示預測。全有實績時以最後幾週回測。MAE、Pinball、Coverage、MIS80 僅計算已有實績的列。
+- P10/P90 跨序列加總為參考範圍，不等於經校準的整體需求分位數。
 
-## 與 Notebook 的關係
+## 預測欄位
 
-這是獨立 HTML/CSS/JavaScript 互動原型，不是 Streamlit，也不執行 Python 訓練。Notebook 提及的 Streamlit 與 inventory.py 補貨邏輯尚未整合。多時序圖表中的分位數加總不等於合計需求的分位數；覆蓋率與 MIS 按逐筆觀測計算。原始 Notebook 的 HW 與 LightGBM/LSTM 資訊條件不同，模型比較需考慮此差異。
+必填欄位：Store、Dept、Date、XYZ、Weekly_Sales、IsHoliday、P10_HW、P50_HW、P90_HW、P10_LGBM、P50_LGBM、P90_LGBM。
 
-總覽表列出所選預測週的合計金額，並可展開原 Notebook 的 XYZ 代表時序預測圖；下載保留完整篩選結果。
+LSTM 欄位需成組提供：P10_LSTM、P50_LSTM、P90_LSTM。缺少模型時介面會停用該模型，並明確提示。
 
+日期使用 YYYY-MM-DD；XYZ 使用 X、Y 或 Z；Store + Dept + Date 不得重複；同一門市部門的 XYZ 必須一致。預測數值須有限且 P10 ≤ P50 ≤ P90。未來實績留空，請勿填零代替未知實績。
 
-## 自訂表格與報表匯出
+本介面呈現匯入的模型預測，不執行 Python 訓練。預測由外部 Notebook 或模型流程產生。各模型的資料可用時間與回測條件需一致，才能公平比較。
 
-1. 點「匯入資料」，選擇不超過 80 MB 的 XLSX、XLS、CSV、TSV 或 JSON。CSV 可使用逗號、分號或 Tab 分隔，第一列放唯一欄名。JSON 使用由平面物件組成的陣列。Excel 可切換工作表；文字檔可切換 UTF-8、Big5、UTF-16 編碼。
-2. 預覽欄名與前四列後確認匯入。符合 Walmart 欄位的檔案可選預測總覽，一般表格選自訂分析。
-3. 選擇分組、指標及同單位基準。例如以部門分組，加總實際營收並比較預算。差額按同列兩個數值皆有效的資料計算，搜尋後各指標、排名及明細一起更新。
-4. 點「匯出資料」，可將完整原始資料、目前篩選明細或分組摘要下載成 CSV、TSV 或 JSON。Walmart 總覽另可下載圖中選定的歷史與預測週。分析於本機瀏覽器執行，重整後需重新匯入。
+## 匯入與匯出
 
+1. 點「匯入資料」，選擇不超過 80 MB 的 XLSX、XLS、CSV、TSV 或 JSON。文字表格第一列須為唯一欄名；JSON 使用平面物件陣列。
+2. Excel 可選工作表；文字可選 UTF-8、Big5 或 UTF-16。預覽後確認匯入。
+3. 符合預測欄位的資料進入預測總覽；一般表格可進入自訂分析，選擇分組、指標及比較基準。
+4. 可匯出 CSV、TSV 或 JSON；預測總覽另提供群組週彙總及門市部門查詢 CSV。
+
+## 維護與驗證
+
+執行 node check.cjs，驗證匯入、三模型、時間窗、XYZ 加總及獨立查詢匯出。tests/fixture.js 僅供測試使用，不包含於網站 dist 發布內容。
+
+原始碼儲存於私人 walmart-ui repository；公開 walmart-ui-demo repository 的根目錄對應 dist 發布內容。
