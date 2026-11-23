@@ -73,3 +73,7 @@ Docker 引擎在本工作站未安裝，映像建置尚未實測；Python 本機
 - `.venv/Scripts/python.exe tests/service_test.py`：啟動本機服務後驗證 HTTP 上傳、非同步狀態及結果查詢。
 
 `backend/requirements-lock-windows.txt` 記錄本機新安裝套件；基底環境另含 numpy 2.3.5。跨平台部署使用 requirements.txt。
+
+### V3.0.1：test.csv 匯入
+
+支援選填的 test.csv：Store、Dept、Date、IsHoliday，不要求 Weekly_Sales。可和 train、stores、features 一起匯入；依完整門市／部門／日期鍵驗證，不會將不同部門的同週資料誤判重複。原程式仍以 train 內回測，test 列另存為結果的 pending_targets，不填零、不納入特徵訓練、分群或指標。此修正不宣稱已產出 test 未來預測。

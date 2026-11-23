@@ -25,6 +25,23 @@ def fixture():
 
 
 class PipelineTests(unittest.TestCase):
+    def test_optional_unlabelled_test_file(self):
+        tables=fixture()
+        target=dict(name='test.csv',columns=['Store','Dept','Date','IsHoliday'],
+                    records=[[1,1,'2012-01-06',False],[1,2,'2012-01-06',False]])
+        baseline=prepare(tables)
+        result=prepare(tables+[target])
+        self.assertTrue(result.equals(baseline))
+        self.assertEqual(len(result.attrs['pending_targets']),2)
+        self.assertNotIn('Weekly_Sales',result.attrs['pending_targets'][0])
+        with self.assertRaisesRegex(ValueError,'重複'):
+            prepare(tables+[target,target])
+        with self.assertRaisesRegex(ValueError,'缺少資料'):
+            prepare([target])
+        target['records']=[[1,1,'2010-02-05',False]]
+        with self.assertRaisesRegex(ValueError,'重疊'):
+            prepare(tables+[target])
+
     def test_preprocess(self):
         tables=fixture()
         result=prepare(tables)
@@ -43,7 +60,11 @@ class PipelineTests(unittest.TestCase):
         folder.mkdir(parents=True,exist_ok=True)
         stages=[]
         with (folder/'test.log').open('w',encoding='utf-8') as log,contextlib.redirect_stdout(log):
-            result=run(fixture(),folder,stages.append)
+            target=dict(name='test.csv',columns=['Store','Dept','Date','IsHoliday'],
+                        records=[[1,1,'2012-01-06',False]])
+            result=run(fixture()+[target],folder,stages.append)
+        self.assertEqual(result['pending_targets'][0]['Date'],'2012-01-06')
+        self.assertNotIn('Weekly_Sales',result['pending_targets'][0])
         self.assertEqual(stages,['preprocess','features','xyz','hw','lgbm','lstm','assemble','done'])
         self.assertEqual(result['audit']['lstm_epochs'],20)
         self.assertEqual(len(result['audit']['lightgbm_features']),19)

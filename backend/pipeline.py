@@ -17,24 +17,25 @@ def records(frame):
 
 
 def prepare(tables):
-    buckets = {'train': [], 'stores': [], 'features': []}
+    buckets = {'train': [], 'stores': [], 'features': [], 'test': []}
     for item in tables:
         frame = pd.DataFrame(item['records'], columns=item['columns'])
         cols = set(frame.columns)
         role = ('train' if set(KEYS + ['Weekly_Sales', 'IsHoliday']) <= cols else
+                'test' if set(KEYS + ['IsHoliday']) <= cols and 'Weekly_Sales' not in cols else
                 'stores' if {'Store', 'Type', 'Size'} <= cols else
                 'features' if set(['Store', 'Date'] + EXTERNAL) <= cols else None)
         if role is None:
-            raise ValueError(f"無法識別 {item['name']}；請提供 train、stores、features 原始欄位。")
+            raise ValueError(f"無法識別 {item['name']}；支援 train、test、stores、features 原始欄位。")
         buckets[role].append(frame)
-    missing = [key for key, parts in buckets.items() if not parts]
+    missing = [key for key in ['train', 'stores', 'features'] if not buckets[key]]
     if missing:
         raise ValueError('缺少資料：' + ', '.join(missing))
-    data = {key: pd.concat(parts, ignore_index=True) for key, parts in buckets.items()}
+    data = {key: pd.concat(parts, ignore_index=True) for key, parts in buckets.items() if parts}
     for key, frame in data.items():
-        keys = KEYS if key == 'train' else ['Store'] if key == 'stores' else ['Store', 'Date']
+        keys = KEYS if key in ['train', 'test'] else ['Store'] if key == 'stores' else ['Store', 'Date']
         frame.replace('', np.nan, inplace=True)
-        for field in ['Store'] + (['Dept'] if key == 'train' else []):
+        for field in ['Store'] + (['Dept'] if key in ['train', 'test'] else []):
             frame[field] = pd.to_numeric(frame[field], errors='raise')
             if frame[field].isna().any() or (frame[field] % 1 != 0).any() or (frame[field] <= 0).any():
                 raise ValueError(f'{key}: {field} 必須是正整數。')
@@ -75,6 +76,19 @@ def prepare(tables):
         raise ValueError('原專題固定 2011-11-01 切分，需切分前超過 26 週及切分後實績。')
     if not (train.groupby(['Store', 'Dept']).Weekly_Sales.mean() >= 100).any():
         raise ValueError('沒有平均銷售至少 100 的時序，原 XYZ 分群無法建立。')
+    pending = data.get('test', pd.DataFrame(columns=KEYS + ['IsHoliday'])).copy()
+    if not pending.empty:
+        holiday = pending.IsHoliday.astype(str).str.lower()
+        if not holiday.isin(['true', 'false', '1', '0', '1.0', '0.0']).all():
+            raise ValueError('test 的 IsHoliday 必須為 true/false 或 1/0。')
+        pending['IsHoliday'] = holiday.isin(['true', '1', '1.0'])
+        if pending.groupby('Date').IsHoliday.nunique().gt(1).any():
+            raise ValueError('test 同週 IsHoliday 標記不一致。')
+        if not pending.merge(sales[KEYS], on=KEYS).empty:
+            raise ValueError('test 與 train 的門市／部門／日期重疊。')
+        pending['Date'] = pending.Date.dt.strftime('%Y-%m-%d')
+    # The original notebook does not forecast Kaggle test.csv. Preserve it separately.
+    train.attrs['pending_targets'] = records(pending[KEYS + ['IsHoliday']])
     return train
 
 
@@ -83,6 +97,7 @@ def run(tables, output, progress=lambda stage: None):
     output.mkdir(parents=True, exist_ok=True)
     progress('preprocess')
     train = prepare(tables)
+    pending_targets = train.attrs.pop('pending_targets')
     np.random.seed(42)
     context = {'np': np, 'pd': pd, 'train': train, 'display': lambda *args: None,
                '__name__': '__main__'}
@@ -121,7 +136,7 @@ def run(tables, output, progress=lambda stage: None):
     history = context['df_fe_full'][KEYS + ['Weekly_Sales', 'IsHoliday', 'XYZ', 'CV']].copy()
     for frame in [base, history]:
         frame['Date'] = frame.Date.dt.strftime('%Y-%m-%d')
-    result = dict(predictions=records(base), history=records(history),
+    result = dict(predictions=records(base), history=records(history), pending_targets=pending_targets,
                   classification=records(context['cv_df']),
                   importance=records(context['fi_df']),
                   audit=dict(source='walmart_forecast曾暐翔用 (1).ipynb', cells=[13,14,16,19,23,26,27,31,32],
