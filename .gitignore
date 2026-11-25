@@ -8,4 +8,5 @@ kaggle.json
 .venv/
 .runs/
 __pycache__/
+.streamlit/secrets.toml
 research/

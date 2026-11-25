@@ -1,0 +1,39 @@
+"""Notebook cells 26–27; manual mode uses supplied parameters without a grid override."""
+import lightgbm as lgb
+import pandas as pd
+from sklearn.model_selection import ParameterGrid
+from sklearn.metrics import mean_pinball_loss
+from forecasting.features import FINAL_FEATURES
+
+
+def train(frame,cutoff,config):
+    history=frame[frame.Date<cutoff]
+    target=frame[frame.Date>=cutoff]
+    x=history[FINAL_FEATURES].fillna(0);y=history.Weekly_Sales
+    val_size=int(len(x)*.2)
+    if val_size<1 or len(x)-val_size<2:
+        raise ValueError('LightGBM 訓練或驗證樣本不足。')
+    base=dict(boosting_type='gbdt',max_depth=config.max_depth,num_leaves=config.num_leaves,
+        learning_rate=config.learning_rate,subsample=.8,colsample_bytree=.8,
+        min_child_samples=config.min_child_samples,reg_alpha=.1,reg_lambda=.1,
+        random_state=42,n_jobs=4,verbose=-1)
+    grid=list(ParameterGrid(dict(num_leaves=[15,31,63],max_depth=[6,-1],min_child_samples=[20,100],colsample_bytree=[.8,1.])))
+    split=history.Date < cutoff-pd.Timedelta(weeks=13)
+    if config.grid_search and (not split.any() or split.all()):
+        raise ValueError('網格搜尋需要切分日前最後 13 週驗證資料與更早的訓練資料。')
+    result=target[['Store','Dept','Date']].copy();audit={}
+    for q in [10,50,90]:
+        selected={};best_loss=float('inf')
+        if config.grid_search:
+            for candidate in grid:
+                trial=lgb.LGBMRegressor(**{**base,**candidate,'learning_rate':.1,'n_estimators':2000},objective='quantile',alpha=q/100)
+                trial.fit(x.loc[split],y.loc[split],eval_set=[(x.loc[~split],y.loc[~split])],callbacks=[lgb.early_stopping(50,verbose=False)])
+                loss=mean_pinball_loss(y.loc[~split],trial.predict(x.loc[~split]),alpha=q/100)
+                if loss<best_loss:best_loss,selected=loss,candidate
+        params={**base,**selected,'n_estimators':config.n_estimators,'objective':'quantile','alpha':q/100}
+        model=lgb.LGBMRegressor(**params)
+        model.fit(x.iloc[:-val_size],y.iloc[:-val_size],eval_set=[(x.iloc[-val_size:],y.iloc[-val_size:])],
+            callbacks=[lgb.early_stopping(config.stopping_rounds,min_delta=config.min_delta,verbose=False)])
+        result[f'P{q}_LGBM']=model.predict(target[FINAL_FEATURES].fillna(0))
+        audit[f'P{q}']={'parameters':params,'best_iteration':model.best_iteration_}
+    return result,audit

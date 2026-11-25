@@ -1,0 +1,5 @@
+-r backend/requirements.txt
+streamlit>=1.53,<2
+plotly>=6,<7
+openpyxl>=3.1,<4
+xlrd>=2,<3

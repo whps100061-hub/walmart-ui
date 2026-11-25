@@ -1,79 +1,83 @@
----
-title: Walmart Decision Workspace
-emoji: 📊
-colorFrom: blue
-colorTo: green
-sdk: docker
-app_port: 7860
----
+# Walmart Streamlit 決策面板 V4.0
 
-# Walmart 決策工作台 V3.0
+專案主入口已改為 Python + Streamlit。主畫面為固定 4 × 3 的互動帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。桌面版預設 480 px 圖表高度，另提供放大閱讀。手機仍保留矩陣，建議使用桌面觀看 12 圖比較。
 
-完整操作：多檔原始資料匯入 → 原專題預處理 → 特徵工程／XGBoost 分析 → XYZ → STL+HW → LightGBM-Q → LSTM-Q → 帶狀圖與單店部門查詢。
+不載入示範資料。尚未匯入結果時，12 格都保留等待資料提示；空分類或缺少模型也清楚標示，不補造曲線。
 
-不內建展示資料，不以 JavaScript 模擬預測。正式運算執行 Python 原模型。測試資料只在 tests，運算輸入及輸出只存 .runs，不提交 Git。
+## 啟動
 
-## 開啟與操作
+在專案根目錄執行：
 
-本機以 PowerShell 執行 `./start.ps1`（新環境需 Python 3.11），然後開啟 http://127.0.0.1:4175 。保留服務運作。已安裝環境可直接執行 `.venv/Scripts/python.exe backend/server.py`。
+```powershell
+python -m pip install -r requirements.txt
+python -m streamlit run streamlit_app.py
+```
 
-1. 選「匯入資料」，一次選取銷售、門市、外部特徵檔案。支援 CSV、TSV、JSON、XLSX、XLS，多檔最多 30 份／80 MB。
-2. 同類分批檔案可合併；跨檔重複鍵會阻擋。Excel 可逐檔選工作表；確認後才載入這批。
-3. 三類資料齊備且服務連線後，按「執行原專題流程」。按下後資料才傳至服務。
-4. 顯示階段進度；完成後顯示三模型 P10–P90 帶狀圖、實績、P50、節慶節點及預測起點。
-5. 選門市／部門，顯示該時序 XYZ、CV 門檻與位置節點。跨門市同部門可包含多種 XYZ，介面不會強行合併成一類。
-6. 下方整體／X／Y／Z 四圖依門市部門範圍呈現；單店部門查詢可獨立下載 CSV。明細預設收合，以圖為主。
-7. 「研究流程」顯示實際特徵重要性及本次稽核資料。也保留匯入既有預測結果及一般表格的入口。
+Windows 已備妥 `start.ps1`，亦可直接執行 `.venv/Scripts/python.exe -m streamlit run streamlit_app.py`。本機網址 http://127.0.0.1:8501 。服務停止時該網址無法開啟。
 
-GitHub Pages 網址 https://whps100061-hub.github.io/walmart-ui-demo/ 只有靜態介面，不能執行 Python；需開啟本機或雲端完整服務網址才能訓練。未連線時執行按鈕停用，不會顯示虛構成功。
+## 操作
 
-## 原始資料欄位
+1. 展開左側「資料與模型設定」。可直接匯入已有的預測 CSV 或包含 history/audit 的完整 result.json；CSV 不包含的歷史與參數不會被假設已知。
+2. 若要訓練，在「多檔原始資料」同時選取 train、stores、features；test 可選填。支援 CSV、TSV、JSON、XLSX、XLS，30 檔／80 MB；Excel 可逐檔選工作表。
+3. 設定切分日期及模型參數，按「套用參數」，再按「開始三模型訓練」。更改表單不會自動重新訓練。舊結果保留原參數，介面提示目前圖表尚未套用新設定。
+4. 主畫面可選門市、部門、顯示起始週及週數；每列三模型共用 Y 刻度。陰影是 P10–P90，彩線是 P50，灰線是實績，菱形是節慶，虛直線為顯示的預測起點。
+5. 「資料與匯出」下載目前門市／部門與顯示週的 CSV，或完整結果 JSON。完整 JSON 可在下次開啟重新匯入。
+6. 「特徵與模型稽核」查看特徵重要性、XYZ 門檻、實際生效參數、訓練輪數及分位交叉修正筆數。
 
-- 銷售：Store, Dept, Date, Weekly_Sales, IsHoliday。
-- 門市：Store, Type, Size。
-- 外部特徵：Store, Date, Temperature, Fuel_Price, MarkDown1, MarkDown2, MarkDown3, MarkDown4, MarkDown5, CPI, Unemployment。
+## 模組結構
 
-日期 YYYY-MM-DD，資料落在一致的每週格點；門市及部門為正整數；假日為 true/false 或 1/0。訓練需要實際銷售，不能以缺失目標執行此回測流程。外部特徵允許原程式所處理的空白；重複鍵、無限值、缺少門市屬性會阻擋。
+| 檔案 | 責任／後續修改位置 |
+| --- | --- |
+| streamlit_app.py | 主畫面、工作階段與操作流程 |
+| forecasting/controls.py | 參數表單與套用操作 |
+| forecasting/config.py | 型別化預設參數、範圍驗證 |
+| forecasting/data_io.py | 多格式檔案讀取、預測結果驗證 |
+| forecasting/preprocessing.py | 多檔合併、鍵／日期驗證、原始資料前處理 |
+| forecasting/features.py | 原 Notebook 特徵工程與 XGBoost 特徵篩選 |
+| forecasting/segmentation.py | CV、XYZ 百分位與低均值回退標籤 |
+| forecasting/models/hw.py | STL + HW 與短時序回退 |
+| forecasting/models/lightgbm.py | 原網格搜尋、手動參數、分位數訓練 |
+| forecasting/models/lstm.py | 原 LSTM 準備與模型，視窗／隱藏層／epochs 可調 |
+| forecasting/service.py | 模組協調、三模型共同樣本與結果套件 |
+| forecasting/charts.py | 4×3 帶狀圖矩陣、門市部門範圍與週彙總 |
+| tests/streamlit_test.py | 真實模型參數串接、12 格、匯入及 Streamlit 操作測試 |
 
-## 對照原專題
+模型和圖表不依賴 Streamlit，UI 可獨立修改。新的訓練路徑直接呼叫 Python 函式，不再動態 exec Notebook 儲存格。
 
-來源：`walmart_forecast曾暐翔用 (1).zip` 中同名 Notebook。來源 ZIP SHA256：
-`6DF8C34613B9D749D4596A1A36119A25C6C37AC2F246903DA56B15C8D2777872`
+舊版 dist/、backend/server.py、backend/pipeline.py 及 JavaScript 測試保留相容與歷史比對；它們不是 V4 的介面入口。舊版說明在 docs/legacy-v3.md。GitHub Pages 仍是舊靜態網站，無法執行 Streamlit。
 
-`backend/notebook_cells.json` 保留原始第 13、14、16、19、23、26、27、31、32 格程式。執行時僅將 Colab `/content/` 輸出位置改為任務目錄；移除繪圖／Colab 登入等非模型環節。資料合併依第 8 格；三模型按 Store/Dept/Date 共同鍵連接；分位交叉依第 46 格排序後呈現，稽核保留修正筆數。新增的欄位、鍵、日期驗證位於運算入口。
+## 可調參數與原流程關係
 
-- 時間切分固定 2011-11-01。此版忠實復現原專題回測，未改成未知未來的遞迴預測。任意新期間資料不會自動改動這個切分。
-- XYZ 沿用全期間 CV 的 40/70 百分位；平均銷售小於 100 的時序依原碼回填 X、CV=0，介面明示其回退性質。
-- LightGBM 使用固定 19 個 FINAL_FEATURES，24 組網格 × 3 分位數；網格驗證按日期，正式訓練沿用按列最後 20% 的驗證切分，未宣稱已修正此原始設計。
-- LSTM 使用 XGBoost SELECTED_FEATURES、26 週視窗、32 隱藏單元、20 epochs、無驗證集；與 LightGBM 特徵清單並不必然相同。
-- HW 為固定起點多步；LightGBM/LSTM 為逐週已知歷史。當週外生特徵在真實部署是否可知需另行確認與重訓，不能將本回測數字當成未知未來預測成效。
-- 多時序的 P10/P90 直接加總只是參考範圍，不等於校準的總需求分位數。
+- 共通：訓練／回測切分日（預設原 2011-11-01），不再把日期固定在各模型程式內。
+- STL + HW：季節週期、STL 奇數平滑視窗、阻尼趨勢、短時序移動均值視窗。
+- LightGBM：網格搜尋開關、最大樹數、學習率、early stopping 輪數與改善幅度；關閉搜尋後，葉數、深度及最小葉樣本採表單值。開啟搜尋時，這三項由原網格覆寫，UI 明示此優先順序。
+- LSTM：歷史視窗、隱藏單元、epochs、batch size、學習率。
+- 原流程保留：退後一週的 rolling、早期 lag/rolling 與促銷缺值補零、全期間 CV 40/70 百分位 XYZ、LightGBM 固定 19 特徵、LSTM 的 XGBoost 篩選特徵與訓練期標準化。
+- 網格搜尋仍有 24 組 × 3 分位數；原正式 LightGBM 訓練按列最後 20% 作驗證，未暗中改為時間切分。為控制同機資源，XGBoost/LightGBM 設為 4 threads。
+- 跨模型按 Store/Dept/Date 共同鍵比較，分位交叉排序後呈現；完整結果保存實際參數。
 
-## 雲端部署：建議 Hugging Face Docker Spaces
+## 資料契約與限制
 
-已提供 Dockerfile 與本 README 的 Space metadata。介面和 API 在同一網址，避免跨站請求及本機網址外部無法連線。
+銷售：Store、Dept、Date、Weekly_Sales、IsHoliday。門市：Store、Type、Size。外部特徵：Store、Date、Temperature、Fuel_Price、MarkDown1–5、CPI、Unemployment。日期落在一致週格點；切分前需超過 LSTM 視窗週數，切分後需有實績。
 
-1. 在 Hugging Face 建立 Docker Space；帳號需符合其目前運算型 Spaces 訂閱／計費條件，先確認帳單再開通。
-2. 推送本 repository 的 Dockerfile、backend、dist 及 README.md。不要上傳 .runs、.venv、CSV 或測試資料。
-3. 在 Space Settings 的 Secrets 設定 TRAINING_TOKEN。此為使用者自行設定的運算密碼，不要提交到程式碼或貼入聊天。
-4. 預設 PORT=7860，HOST=0.0.0.0。啟動後進入 Space app 網址，介面會要求運算密碼。
-5. 每次僅允許一個訓練任務；全資料的記憶體與耗時尚未量測。先以 CPU 環境測量，再依實際負載決定是否升級。
+這仍是原專題的回測流程。test.csv（Store、Dept、Date、IsHoliday）可匯入與保留，但尚未實作未知未來的遞迴預測。任意新欄名／任意領域資料尚無自動欄位對應。
 
-官方文件：https://huggingface.co/docs/hub/en/spaces-overview 、 https://huggingface.co/docs/hub/en/spaces-sdks-docker 。2026-11-23 查核：CPU Basic 無按時計算費，但運算型 Space 建立條件涉及訂閱；閒置可能休眠。價格／資格以帳號畫面為準。
+HW 為固定起點多步；LightGBM／LSTM 為逐週已知歷史。XYZ 依全期間資料，當週外生特徵沿用原資訊條件。多時序 P10/P90 加總為參考範圍，不是校準後的整體分位數。低均值時序回填 X 不代表已驗證需求穩定。
 
-資料保留：服務把每個任務的輸入、模型權重、結果及日誌存 .runs。頁面重整不自動恢復結果；服務重啟後記憶體任務索引消失，雲端暫存磁碟也可能重設。此版未實作多使用者帳號、永久資料庫或自動清理；管理者須管理儲存容量。公開網址的模型提交及結果 API 以 TRAINING_TOKEN 保護。
+初版一次只允許一個程序內訓練工作，不是多使用者背景工作佇列；訓練時請保留頁面。資料與結果保留在 session 及 .runs，沒有永久資料庫或自動清理。正式多人部署需補上工作佇列、儲存與帳號管理。
 
-Docker 引擎在本工作站未安裝，映像建置尚未實測；Python 本機流程已測試。雲端尚未部署，不能將 GitHub Pages 當成已上線的模型服務。
+## Streamlit Community Cloud
+
+選擇 GitHub repository `whps100061-hub/walmart-ui`、branch `main`、入口 `streamlit_app.py`，Python 3.11。平台安裝根目錄 requirements.txt；不需要 GitHub Pages，也不使用 Dockerfile 啟動 Community Cloud。
+
+若要限制運算，在平台 Secrets 設定 `TRAINING_TOKEN = "你自行設定的密碼"`；本機可用環境變數或 .streamlit/secrets.toml（已排除 Git）。密碼只限制訓練按鈕；結果由各使用者自行匯入，不提供共用結果目錄瀏覽。
+
+雲端尚未實際部署；免費平台完整資料訓練的記憶體與耗時尚未驗證。Dockerfile 是自行架設的替代方案，啟動 Streamlit 8501，已更新但本機無 Docker 引擎可驗證映像。
 
 ## 驗證
 
-- `node check.cjs`：既有匯入、三模型、篩選、匯出。
-- `node tests/pipeline-check.cjs`：空白啟動、七張帶狀圖、門市部門匯出與多檔重複鍵。
-- `.venv/Scripts/python.exe tests/pipeline_test.py`：實際執行原始模型儲存格，含 72 次網格搜尋及 LSTM 20 epochs；隔離測試資料，不代表真實 Walmart 預測成效。
-- `.venv/Scripts/python.exe tests/service_test.py`：啟動本機服務後驗證 HTTP 上傳、非同步狀態及結果查詢。
+```powershell
+python tests/streamlit_test.py
+```
 
-`backend/requirements-lock-windows.txt` 記錄本機新安裝套件；基底環境另含 numpy 2.3.5。跨平台部署使用 requirements.txt。
-
-### V3.0.1：test.csv 匯入
-
-支援選填的 test.csv：Store、Dept、Date、IsHoliday，不要求 Weekly_Sales。可和 train、stores、features 一起匯入；依完整門市／部門／日期鍵驗證，不會將不同部門的同週資料誤判重複。原程式仍以 train 內回測，test 列另存為結果的 pending_targets，不填零、不納入特徵訓練、分群或指標。此修正不宣稱已產出 test 未來預測。
+測試實際訓練三模型（隔離的小型測試資料），驗證非預設參數、12 張帶狀圖、篩選、結果匯入、空白啟動及參數變更後舊結果不被冒用。測試資料不載入正式 UI。GitHub Actions 已改為 Python/Streamlit 測試流程。
