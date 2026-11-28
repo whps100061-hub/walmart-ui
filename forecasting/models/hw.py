@@ -1,4 +1,4 @@
-"""Notebook cell 23: STL + additive trend, trend-only, then moving-average fallback."""
+"""Final notebook cell 22: STL + level model, trend-only, then moving-average fallback."""
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
@@ -10,9 +10,9 @@ def fit_series(values, horizon, config):
     forecast, residual, method = None, None, None
     if len(values) >= config.period + 2:
         try:
-            decomposition = STL(values, period=config.period, seasonal=config.seasonal, robust=True).fit()
-            fit = ExponentialSmoothing(values-decomposition.seasonal, trend='add',
-                damped_trend=config.damped, seasonal=None, initialization_method='estimated').fit(optimized=True)
+            decomposition = STL(values, period=config.period, seasonal=config.seasonal, trend=config.stl_trend, robust=True).fit()
+            fit = ExponentialSmoothing(values-decomposition.seasonal, trend=config.trend,
+                damped_trend=config.damped if config.trend else False, seasonal=None, initialization_method='estimated').fit(optimized=True)
             forecast = np.asarray(fit.forecast(horizon)) + np.resize(decomposition.seasonal[-config.period:], horizon)
             residual, method = float(np.std(decomposition.resid)), 'STL_HW'
         except (ValueError, RuntimeError, FloatingPointError):
@@ -29,7 +29,7 @@ def fit_series(values, horizon, config):
         mean = float(np.mean(recent))
         forecast, residual, method = np.full(horizon, mean), float(np.std(recent)) or mean*.2, 'moving_avg'
     residual = max(residual or 0, float(np.mean(np.abs(values)))*.05, 1.)
-    return {f'P{q}_HW': forecast+norm.ppf(q/100)*residual for q in [10,50,90]}, method
+    return {f'P{q}_HW': forecast+norm.ppf(q/100)*residual*config.interval_scale for q in [10,50,90]}, method
 
 
 def train(frame, cutoff, config):

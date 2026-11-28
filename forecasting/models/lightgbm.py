@@ -30,10 +30,14 @@ def train(frame,cutoff,config):
                 trial.fit(x.loc[split],y.loc[split],eval_set=[(x.loc[~split],y.loc[~split])],callbacks=[lgb.early_stopping(50,verbose=False)])
                 loss=mean_pinball_loss(y.loc[~split],trial.predict(x.loc[~split]),alpha=q/100)
                 if loss<best_loss:best_loss,selected=loss,candidate
-        params={**base,**selected,'n_estimators':config.n_estimators,'objective':'quantile','alpha':q/100}
+        trees=config.n_estimators if config.n_estimators is not None else config.quantile_estimators[[10,50,90].index(q)]
+        params={**base,**selected,'n_estimators':trees,'objective':'quantile','alpha':q/100}
         model=lgb.LGBMRegressor(**params)
+        callbacks=([lgb.early_stopping(config.stopping_rounds,min_delta=config.min_delta,verbose=False)]
+                   if config.stopping_rounds > 0 else [])
         model.fit(x.iloc[:-val_size],y.iloc[:-val_size],eval_set=[(x.iloc[-val_size:],y.iloc[-val_size:])],
-            callbacks=[lgb.early_stopping(config.stopping_rounds,min_delta=config.min_delta,verbose=False)])
+            callbacks=callbacks)
         result[f'P{q}_LGBM']=model.predict(target[FINAL_FEATURES].fillna(0))
-        audit[f'P{q}']={'parameters':params,'best_iteration':model.best_iteration_}
+        audit[f'P{q}']={'parameters':params,'best_iteration':model.best_iteration_,
+                      'trained_iterations':model.n_estimators_,'early_stopping_enabled':config.stopping_rounds > 0}
     return result,audit

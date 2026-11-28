@@ -46,7 +46,8 @@ def run(tables,config,output,progress=lambda stage:None):
     history['Date']=history.Date.dt.strftime('%Y-%m-%d')
     result={'predictions':records(base),'history':records(history),'pending_targets':pending,
         'classification':records(classification),'importance':records(importance),
-        'audit':{'source':'原 Walmart Notebook 模組化適配','config':config.to_dict(),
+        'audit':{'source':'最終參數 Notebook（2026-11-28）模組化適配',
+                 'parameter_reference_sha256':'278DF19A5FC169643CEF056399A069BD1F7AEADD09A82A6189ECFD06BE205083','config':config.to_dict(),
                  'cutoff':config.cutoff,**thresholds,'crossings':crossings,
                  'lightgbm_effective':lgbm_audit,'lightgbm_features':FINAL_FEATURES,
                  'lstm_features':selected,'lstm_epochs':lstm_result['trained_epochs'],

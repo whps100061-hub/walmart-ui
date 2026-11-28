@@ -130,8 +130,8 @@ def lstmq_fit(data, config, output):
     class QuantileLSTM(nn.Module):
         def __init__(self):
             super().__init__()
-            self.lstm = nn.LSTM(len(data['features']), config.hidden_size, batch_first=True)
-            self.head = nn.Sequential(nn.Linear(config.hidden_size, config.hidden_size), nn.ReLU(), nn.Linear(config.hidden_size, 3))
+            self.lstm = nn.LSTM(len(data['features']), config.hidden_size, num_layers=config.num_layers, batch_first=True)
+            self.head = nn.Sequential(nn.Linear(config.hidden_size, config.head_size), nn.ReLU(), nn.Linear(config.head_size, 3))
         def forward(self, seq):
             _, (h, _) = self.lstm(seq)
             z = self.head(h[-1])
@@ -215,11 +215,13 @@ def lstmq_fit(data, config, output):
     metric_df.to_csv(out/'metrics.csv', index=False)
     tables['test'].to_csv(out/'test_predictions.csv', index=False)
     torch.save({'state_dict': {k:v.cpu() for k,v in model.state_dict().items()},
-                'trained_epochs': len(history), 'seed': seed, 'lookback': data['lookback'], 'features': data['features']}, out/'lstmq_weights.pt')
+                'trained_epochs': len(history), 'seed': seed, 'lookback': data['lookback'], 'features': data['features'],
+                'hidden_size': config.hidden_size, 'num_layers': config.num_layers, 'head_size': config.head_size}, out/'lstmq_weights.pt')
     np.savez_compressed(out/'preprocessing.npz', scale=data['scale'], feature_mean=data['feature_mean'], feature_std=data['feature_std'], features=np.array(data['features']),
                         pairs=data['pairs'].to_numpy(), dates=data['dates'].to_numpy())
     (out/'config.json').write_text(json.dumps(dict(seed=seed, max_epochs=max_epochs,
-        batch_size=batch_size, trained_epochs=len(history),
+        batch_size=batch_size, trained_epochs=len(history), hidden_size=config.hidden_size,
+        num_layers=config.num_layers, head_size=config.head_size, learning_rate=config.learning_rate,
         evaluation='rolling one-step ahead', quantiles=[.1,.5,.9], features=data['features'], input_dim=len(data['features']), window=f't-{data["lookback"]-1} through t', feature_audit=data['audit']), indent=2), encoding='utf-8')
     print(f'\n訓練完成：實際 {len(history)} epochs，使用最後一個 epoch 的權重；未使用測試資料選擇 epoch。')
     display(history_df.tail())
