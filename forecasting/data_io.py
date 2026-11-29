@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import numpy as np
 import pandas as pd
+from forecasting.intervals import columns as interval_columns,frame_alpha
 
 KEYS=['Store','Dept','Date']
 MODELS={'HW':'STL + HW','LGBM':'LightGBM','LSTM':'LSTM'}
@@ -54,15 +55,16 @@ def validate_predictions(frame):
     if not frame.XYZ.isin(['X','Y','Z']).all():raise ValueError('XYZ 只接受 X／Y／Z。')
     if frame.groupby(['Store','Dept']).XYZ.nunique().gt(1).any():raise ValueError('同一時序的 XYZ 不一致。')
     present=[]
+    alpha=frame_alpha(frame)
     for model in MODELS:
-        columns=[f'P{q}_{model}' for q in [10,50,90]]
+        columns=interval_columns(model,alpha)
         if any(c in frame for c in columns):
             if not all(c in frame for c in columns):raise ValueError(model+' 分位數欄位不完整。')
             frame[columns]=frame[columns].apply(pd.to_numeric,errors='raise')
             values=frame[columns].to_numpy()
             if not np.isfinite(values).all() or (np.diff(values,axis=1)<0).any():raise ValueError(model+' 分位數非有限值或順序錯誤。')
             present.append(model)
-    if not present:raise ValueError('至少需要一個模型的 P10、P50、P90。')
+    if not present:raise ValueError('至少需要一個模型的下界、中位數、上界；非 80% 區間請附 IntervalAlpha 欄。')
     if 'Weekly_Sales' not in frame:frame['Weekly_Sales']=np.nan
     frame['Weekly_Sales']=pd.to_numeric(frame.Weekly_Sales,errors='raise')
     if np.isinf(frame.Weekly_Sales).any():raise ValueError('實績不能包含無限值。')

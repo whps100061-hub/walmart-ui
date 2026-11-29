@@ -11,6 +11,7 @@ import streamlit as st
 from forecasting.charts import matrix,filter_scope
 from forecasting.controls import parameter_form
 from forecasting.data_io import read_table,to_table,role,load_result
+from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compare_runs,comparison_signature
 
 st.set_page_config(page_title='Walmart｜三模型決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
 st.markdown('''<style>
@@ -36,7 +37,7 @@ def allowed_to_train():
 
 
 st.title('Walmart 決策預測面板')
-st.caption('三模型 × 整體／XYZ · P10–P90 帶狀區間 · 實線＝實績　彩線＝P50　◆＝節慶　虛直線＝預測起點')
+st.caption('三模型 × 整體／XYZ · 可調名目預測區間 · 實線＝實績　彩線＝P50　◆＝節慶　虛直線＝預測起點')
 st.sidebar.title('資料與模型設定')
 st.sidebar.caption('V4.0 · Python / Streamlit · 不載入示範資料')
 with st.sidebar.expander('匯入預測結果',expanded=False):
@@ -99,13 +100,20 @@ if train_clicked:
 bundle=st.session_state.get('bundle',{})
 predictions=pd.DataFrame(bundle.get('predictions',[]))
 history=pd.DataFrame(bundle.get('history',[]))
+catalog=scope_catalog(predictions,history,tables)
+signature=comparison_signature(bundle)
+if signature:
+    runs=st.session_state.setdefault('interval_runs',{})
+    runs[(signature,frame_alpha(predictions))]=bundle
 filters=st.columns([1,1,1.5,1,1,1])
-stores=['全部']+(sorted(predictions.Store.unique().tolist()) if not predictions.empty else [])
-store=filters[0].selectbox('門市',stores)
+stores=['全部']+sorted(catalog.Store.unique().tolist())
+if st.session_state.get('scope_store') not in stores:st.session_state.scope_store='全部'
+store=filters[0].selectbox('門市',stores,key='scope_store',help='可輸入編號搜尋；原始資料確認後即可選擇，無須等待模型訓練。')
 store=None if store=='全部' else store
-store_frame=filter_scope(predictions,store)
+store_frame=filter_scope(catalog,store)
 departments=['全部']+(sorted(store_frame.Dept.unique().tolist()) if not store_frame.empty else [])
-dept=filters[1].selectbox('部門',departments)
+if st.session_state.get('scope_dept') not in departments:st.session_state.scope_dept='全部'
+dept=filters[1].selectbox('部門',departments,key='scope_dept',help='只列出所選門市存在的部門，可輸入編號搜尋。')
 dept=None if dept=='全部' else dept
 selected=filter_scope(predictions,store,dept)
 past=filter_scope(history,store,dept)
@@ -115,19 +123,25 @@ start=filters[2].selectbox('顯示起始週',dates,key='display_start')
 weeks=filters[3].selectbox('預測週數',[4,8,13,26,52],index=2)
 history_weeks=filters[4].selectbox('歷史週數',[4,8,12,26,52],index=2)
 density=filters[5].selectbox('圖表密度',['總覽 12 圖','放大閱讀'])
-tabs=st.tabs(['12 圖總覽','資料與匯出','特徵與模型稽核'])
+display_dates=[d for d in dates if d>=start][:weeks]
+exported=selected[selected.Date.isin(display_dates)] if not selected.empty else selected
+if catalog.empty:st.info('請先確認原始資料或載入預測結果，門市／部門選單才會有可查詢編號。')
+if not selected.empty:
+    result_alpha=frame_alpha(selected)
+    st.caption(f'目前結果 alpha={result_alpha:g}｜名目覆蓋率 {1-result_alpha:.0%}｜P{result_alpha*50:g}–P{100-result_alpha*50:g}；變更 alpha 後須套用並重訓。')
+tabs=st.tabs(['12 圖總覽','資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較'])
 with tabs[0]:
     st.plotly_chart(matrix(selected,past,start if start!='尚無資料' else None,weeks,history_weeks,
                            480 if density=='總覽 12 圖' else 900),width='stretch',theme=None,
                     config={'displaylogo':False,'scrollZoom':False},key='forecast_matrix')
-    if selected.empty:st.caption('尚無結果。展開左側設定，可匯入模型輸出，或載入原始資料後開始訓練。12 格保留空白，不產生示範曲線。')
+    if selected.empty:st.caption('此門市／部門尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
         labels='、'.join(sorted(selected.XYZ.unique()))
         st.caption(f'來源：{st.session_state.get("source", "結果")}｜分類：{labels}｜同列三模型共用刻度；跨時序分位數加總僅為參考範圍，非校準後總需求區間。')
         if store is not None and dept is not None and 'XYZ_Fallback' in selected and selected.XYZ_Fallback.any():
             st.caption('此部門為低均值時序，依原程式回填 X，並非通過 CV 門檻的穩定需求判定。')
     used=bundle.get('audit',{}).get('config')
-    if used and used!=config.to_dict():st.caption('目前圖表使用上次訓練參數；新設定須按「開始三模型訓練」才會更新結果。')
+    if used and json.dumps(used,sort_keys=True)!=json.dumps(config.to_dict(),sort_keys=True):st.caption('目前圖表使用上次訓練參數；新設定須按「開始三模型訓練」才會更新結果。')
 with tabs[1]:
     if not selected.empty:
         display_dates=[d for d in dates if d>=start][:weeks]
@@ -145,3 +159,26 @@ with tabs[2]:
     if bundle.get('importance'):st.dataframe(pd.DataFrame(bundle['importance']),hide_index=True)
     if bundle.get('audit'):st.json(bundle['audit'])
     else:st.info('尚未載入訓練稽核；已匯入 CSV 的結果不會被假定為目前參數所產生。')
+with tabs[3]:
+    st.caption('alpha 為雙尾總機率，名目預測區間水準＝1−alpha。覆蓋率以逐筆門市／部門／週的實績落在上下界內的比例計算，套用上方門市、部門與日期篩選；不是加總圖帶的覆蓋率。')
+    metrics=coverage_table(exported)
+    if metrics.empty:st.info('尚無可評估的實績與預測區間。')
+    else:
+        st.dataframe(metrics,hide_index=True,width='stretch')
+        st.download_button('下載目前覆蓋率 CSV',metrics.to_csv(index=False).encode('utf-8-sig'),'coverage.csv','text/csv')
+    st.caption('同一工作階段依序訓練不同 alpha（例如 0.20、0.10、0.05），下方保留比較。只比較資料指紋及其他參數相同的結果，使用各水準共同且有實績的樣本。完整 JSON 可分別下載保存，再依序載入以重建比較。')
+    candidates=[b for (s,a),b in st.session_state.get('interval_runs',{}).items() if s==signature]
+    compared=compare_runs(candidates,store,dept,display_dates)
+    if not compared.empty and compared.alpha.nunique()>1:
+        import plotly.express as px
+        compared=compared.sort_values(['分群','模型','名目覆蓋率'])
+        fig=px.line(compared,x='名目覆蓋率',y='實際覆蓋率',color='模型',facet_col='分群',markers=True,
+                    hover_data=['alpha','平均區間寬度','樣本數'])
+        for col in range(1,compared['分群'].nunique()+1):
+            fig.add_shape(type='line',x0=.5,x1=1,y0=.5,y1=1,line={'dash':'dot','color':'gray'},row=1,col=col)
+        fig.update_xaxes(tickformat='.0%');fig.update_yaxes(tickformat='.0%',range=[0,1.02])
+        st.plotly_chart(fig,width='stretch')
+        st.dataframe(compared,hide_index=True,width='stretch')
+        st.download_button('下載 alpha 比較 CSV',compared.to_csv(index=False).encode('utf-8-sig'),'alpha_comparison.csv','text/csv')
+    else:st.info('累積至少兩個相同資料與參數、不同 alpha 的結果後，會顯示覆蓋率比較圖。')
+    st.caption('名目水準不保證實際覆蓋率；請同時看區間寬度。HW 仍沿用最終 Notebook 的標準差倍率 2；調整 alpha 不等同重新校準。其他 alpha 沿用最終樹數上限，尚未重新最佳化。')

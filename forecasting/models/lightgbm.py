@@ -4,9 +4,10 @@ import pandas as pd
 from sklearn.model_selection import ParameterGrid
 from sklearn.metrics import mean_pinball_loss
 from forecasting.features import FINAL_FEATURES
+from forecasting.intervals import quantiles,label
 
 
-def train(frame,cutoff,config):
+def train(frame,cutoff,config,alpha=.2):
     history=frame[frame.Date<cutoff]
     target=frame[frame.Date>=cutoff]
     x=history[FINAL_FEATURES].fillna(0);y=history.Weekly_Sales
@@ -22,22 +23,22 @@ def train(frame,cutoff,config):
     if config.grid_search and (not split.any() or split.all()):
         raise ValueError('網格搜尋需要切分日前最後 13 週驗證資料與更早的訓練資料。')
     result=target[['Store','Dept','Date']].copy();audit={}
-    for q in [10,50,90]:
+    for index,q in enumerate(quantiles(alpha)):
         selected={};best_loss=float('inf')
         if config.grid_search:
             for candidate in grid:
-                trial=lgb.LGBMRegressor(**{**base,**candidate,'learning_rate':.1,'n_estimators':2000},objective='quantile',alpha=q/100)
+                trial=lgb.LGBMRegressor(**{**base,**candidate,'learning_rate':.1,'n_estimators':2000},objective='quantile',alpha=q)
                 trial.fit(x.loc[split],y.loc[split],eval_set=[(x.loc[~split],y.loc[~split])],callbacks=[lgb.early_stopping(50,verbose=False)])
-                loss=mean_pinball_loss(y.loc[~split],trial.predict(x.loc[~split]),alpha=q/100)
+                loss=mean_pinball_loss(y.loc[~split],trial.predict(x.loc[~split]),alpha=q)
                 if loss<best_loss:best_loss,selected=loss,candidate
-        trees=config.n_estimators if config.n_estimators is not None else config.quantile_estimators[[10,50,90].index(q)]
-        params={**base,**selected,'n_estimators':trees,'objective':'quantile','alpha':q/100}
+        trees=config.n_estimators if config.n_estimators is not None else config.quantile_estimators[index]
+        params={**base,**selected,'n_estimators':trees,'objective':'quantile','alpha':q}
         model=lgb.LGBMRegressor(**params)
         callbacks=([lgb.early_stopping(config.stopping_rounds,min_delta=config.min_delta,verbose=False)]
                    if config.stopping_rounds > 0 else [])
         model.fit(x.iloc[:-val_size],y.iloc[:-val_size],eval_set=[(x.iloc[-val_size:],y.iloc[-val_size:])],
             callbacks=callbacks)
-        result[f'P{q}_LGBM']=model.predict(target[FINAL_FEATURES].fillna(0))
-        audit[f'P{q}']={'parameters':params,'best_iteration':model.best_iteration_,
+        result[f'{label(q)}_LGBM']=model.predict(target[FINAL_FEATURES].fillna(0))
+        audit[label(q)]={'parameters':params,'best_iteration':model.best_iteration_,
                       'trained_iterations':model.n_estimators_,'early_stopping_enabled':config.stopping_rounds > 0}
     return result,audit

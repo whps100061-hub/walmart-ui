@@ -4,9 +4,10 @@ import pandas as pd
 from scipy.stats import norm
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.seasonal import STL
+from forecasting.intervals import quantiles,label
 
 
-def fit_series(values, horizon, config):
+def fit_series(values, horizon, config, alpha=.2):
     forecast, residual, method = None, None, None
     if len(values) >= config.period + 2:
         try:
@@ -29,10 +30,10 @@ def fit_series(values, horizon, config):
         mean = float(np.mean(recent))
         forecast, residual, method = np.full(horizon, mean), float(np.std(recent)) or mean*.2, 'moving_avg'
     residual = max(residual or 0, float(np.mean(np.abs(values)))*.05, 1.)
-    return {f'P{q}_HW': forecast+norm.ppf(q/100)*residual*config.interval_scale for q in [10,50,90]}, method
+    return {f'{label(q)}_HW': forecast+norm.ppf(q)*residual*config.interval_scale for q in quantiles(alpha)}, method
 
 
-def train(frame, cutoff, config):
+def train(frame, cutoff, config, alpha=.2):
     frames=[]
     for (store, dept), group in frame.groupby(['Store','Dept']):
         group=group.sort_values('Date')
@@ -40,7 +41,7 @@ def train(frame, cutoff, config):
         target=group.loc[group.Date >= cutoff, ['Date']].copy()
         if not len(history) or target.empty:
             continue
-        predictions, method=fit_series(history, len(target), config)
+        predictions, method=fit_series(history, len(target), config, alpha)
         frames.append(target.assign(Store=store, Dept=dept, HW_Method=method, **predictions))
     if not frames:
         raise ValueError('HW 沒有可訓練與回測的共同時序。')

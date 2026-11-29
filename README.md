@@ -1,5 +1,7 @@
 # Walmart Streamlit 決策面板 V4.0
 
+2026-11-29：原始資料確認後即可指定門市／部門；新增可調 alpha、動態預測區間與共同樣本覆蓋率比較。操作及計算定義見 [alpha 與覆蓋率](docs/alpha-coverage.md)。
+
 2026-11-28：已套用使用者最終 Notebook 的三模型參數與雙層 512 單元 LSTM。參數對照、安裝、回歸測試、正式資料完整訓練及 UI 驗收請見 [完整測試步驟](docs/final-parameters-testing.md)。
 
 專案主入口已改為 Python + Streamlit。主畫面為固定 4 × 3 的互動帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。桌面版預設 480 px 圖表高度，另提供放大閱讀。手機仍保留矩陣，建議使用桌面觀看 12 圖比較。

@@ -21,3 +21,4 @@ jobs:
       - run: python -m compileall -q forecasting streamlit_app.py
       - run: python tests/streamlit_test.py
       - run: python tests/final_parameters_test.py
+      - run: python tests/intervals_test.py

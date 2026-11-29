@@ -9,6 +9,8 @@ def parameter_form():
     with st.sidebar.form('model_parameters'):
         st.subheader('模型參數')
         cutoff=st.date_input('訓練／回測切分日',value=date.fromisoformat(current.cutoff))
+        alpha=st.number_input('alpha（雙尾總機率）',.01,.50,current.alpha,step=.01,format='%.2f')
+        st.caption(f'名目預測區間：{1-alpha:.0%}；分位數 {alpha/2:.3f}／0.500／{1-alpha/2:.3f}。更改後須重訓。')
         with st.expander('STL + HW',expanded=False):
             period=st.number_input('季節週期（週）',2,104,current.hw.period)
             seasonal=st.number_input('STL 平滑視窗（奇數）',7,51,current.hw.seasonal,step=2)
@@ -22,7 +24,7 @@ def parameter_form():
             grid=st.checkbox('沿用原網格搜尋',current.lgbm.grid_search)
             st.caption('啟用搜尋時，葉數／深度／最小樣本由網格選定；手動值僅於關閉搜尋時生效。')
             trees=current.lgbm.quantile_estimators if current.lgbm.n_estimators is None else (current.lgbm.n_estimators,)*3
-            quantile_trees=tuple(st.number_input(f'P{q} 最大樹數',1,10000,n) for q,n in zip([10,50,90],trees))
+            quantile_trees=tuple(st.number_input(f'{name} 最大樹數',1,10000,n) for name,n in zip(['下界','中位數','上界'],trees))
             rate=st.number_input('LightGBM 學習率',.001,1.,current.lgbm.learning_rate,step=.005,format='%.3f')
             leaves=st.number_input('葉節點數（手動）',2,256,current.lgbm.num_leaves)
             depth=st.number_input('最大深度（-1 不限；手動）',-1,32,current.lgbm.max_depth)
@@ -41,7 +43,7 @@ def parameter_form():
     if submitted:
         updated=TrainingConfig(str(cutoff),HWConfig(period,seasonal,damped,moving,stl_trend,None if trend=='無' else 'add',interval_scale),
             LGBMConfig(grid,None,rate,leaves,depth,samples,stopping,delta,quantile_trees),
-            LSTMConfig(lookback,hidden,epochs,batch,lr,layers,head))
+            LSTMConfig(lookback,hidden,epochs,batch,lr,layers,head),alpha)
         try:
             updated.validate();st.session_state.training_config=updated
             st.sidebar.success('參數已套用；按「開始訓練」產生新結果。')

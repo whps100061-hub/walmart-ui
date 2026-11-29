@@ -43,9 +43,12 @@ class TrainingConfig:
     hw: HWConfig = field(default_factory=HWConfig)
     lgbm: LGBMConfig = field(default_factory=LGBMConfig)
     lstm: LSTMConfig = field(default_factory=LSTMConfig)
+    alpha: float = .2
 
     def validate(self):
         date.fromisoformat(self.cutoff)
+        from forecasting.intervals import quantiles
+        quantiles(self.alpha)
         if self.hw.period < 2 or self.hw.seasonal < 7 or self.hw.seasonal % 2 != 1 or self.hw.moving_window < 1:
             raise ValueError('STL period 至少 2；平滑視窗須為 ≥7 的奇數；移動均值視窗至少 1。')
         if (self.hw.stl_trend <= self.hw.period or self.hw.stl_trend % 2 != 1

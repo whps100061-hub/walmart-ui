@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from forecasting.data_io import MODELS
+from forecasting.intervals import columns as interval_columns,frame_alpha,quantiles,label
 
 GROUPS=['整體','X','Y','Z']
 COLORS={'HW':'#3977cb','LGBM':'#ce8a20','LSTM':'#169786'}
@@ -15,7 +16,7 @@ def filter_scope(frame,store=None,dept=None):
 
 
 def weekly(frame,model):
-    columns=[f'P{q}_{model}' for q in [10,50,90]]
+    columns=interval_columns(model,frame_alpha(frame))
     groups=frame.groupby('Date',sort=True)
     result=groups[columns].sum(min_count=1)
     result['Weekly_Sales']=groups.Weekly_Sales.agg(lambda x:x.sum() if x.notna().all() else float('nan'))
@@ -27,6 +28,8 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
     fig=make_subplots(rows=4,cols=3,shared_yaxes='rows',horizontal_spacing=.045,
         vertical_spacing=.065,column_titles=list(MODELS.values()))
     frame=predictions.copy()
+    alpha=frame_alpha(frame) if not frame.empty else .2
+    lower,_,upper=quantiles(alpha)
     if not frame.empty:
         dates=sorted(frame.Date.unique());start=start or dates[0]
         target_dates=[d for d in dates if d>=start][:weeks]
@@ -49,10 +52,11 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
                 continue
             data=weekly(sample,model);color=COLORS[model]
             common={'row':row,'col':col}
-            for q in [10,90]:
-                fig.add_trace(go.Scatter(x=data.Date,y=data[f'P{q}_{model}'],mode='lines',line={'width':0},
-                    fill='tonexty' if q==90 else None,fillcolor={'HW':'rgba(57,119,203,.20)','LGBM':'rgba(206,138,32,.20)','LSTM':'rgba(22,151,134,.20)'}[model],
-                    name=f'{label} P{q}',showlegend=False,hovertemplate=f'%{{x}}<br>P{q} %{{y:,.2f}}<extra></extra>'),**common)
+            for q in [lower,upper]:
+                qname=f'P{q*100:g}'
+                fig.add_trace(go.Scatter(x=data.Date,y=data[f'{qname}_{model}'],mode='lines',line={'width':0},
+                    fill='tonexty' if q==upper else None,fillcolor={'HW':'rgba(57,119,203,.20)','LGBM':'rgba(206,138,32,.20)','LSTM':'rgba(22,151,134,.20)'}[model],
+                    name=f'{label} {qname}',showlegend=False,hovertemplate=f'%{{x}}<br>{qname} %{{y:,.2f}}<extra></extra>'),**common)
             fig.add_trace(go.Scatter(x=data.Date,y=data[f'P50_{model}'],mode='lines+markers',line={'color':color,'width':1.6},marker={'size':3},
                 name=label+' P50',showlegend=False,hovertemplate='%{x}<br>P50 %{y:,.2f}<extra></extra>'),**common)
             actual=data[['Date','Weekly_Sales']]

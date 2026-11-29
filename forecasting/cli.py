@@ -14,10 +14,11 @@ def main():
     parser.add_argument('--test',type=Path)
     parser.add_argument('--output',type=Path,default=Path('.runs/final-full'))
     parser.add_argument('--cutoff',default='2011-11-01')
+    parser.add_argument('--alpha',type=float,default=.2,help='雙尾總機率；0.1 對應 90%% 名目預測區間')
     args=parser.parse_args()
     tables=[to_table(read_table(path.read_bytes(),path.name),path.name)
             for path in [args.train,args.stores,args.features,args.test] if path is not None]
-    result=run(tables,TrainingConfig(cutoff=args.cutoff),args.output,progress=lambda s:print(s,flush=True))
+    result=run(tables,TrainingConfig(cutoff=args.cutoff,alpha=args.alpha),args.output,progress=lambda s:print(s,flush=True))
     print(f"完成：{len(result['predictions'])} 筆共同預測；輸出 {args.output.resolve()}")
 
 

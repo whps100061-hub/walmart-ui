@@ -105,7 +105,10 @@ def lstmq_prepare_selected(context):
                 pairs=pairs,dates=dates,labels=labels,lookback=lookback,cut=cut,
                 features=features,feature_mean=feature_mean,feature_std=feature_std,audit=audit)
 
-def lstmq_fit(data, config, output):
+def lstmq_fit(data, config, output, alpha=.2):
+    from forecasting.intervals import quantiles,label
+    levels=quantiles(alpha)
+    prediction_columns=[label(q) for q in levels]
     import json
     import random
     from pathlib import Path
@@ -125,7 +128,7 @@ def lstmq_fit(data, config, output):
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     out = Path(output)
     out.mkdir(parents=True, exist_ok=True)
-    taus = torch.tensor([.1, .5, .9], device=device)
+    taus = torch.tensor(levels, device=device)
 
     class QuantileLSTM(nn.Module):
         def __init__(self):
@@ -191,24 +194,24 @@ def lstmq_fit(data, config, output):
         frame['Weekly_Sales'] = data['y'][g, t]
         frame['XYZ'] = data['labels'].XYZ.to_numpy()[g]
         frame['IsHoliday'] = data['calendar'][t, 2].astype(bool)
-        frame[['P10', 'P50', 'P90']] = pred
+        frame[prediction_columns] = pred
         tables[split] = frame
         for group in ['All', 'X', 'Y', 'Z', 'Unclassified']:
             sub = frame if group == 'All' else frame[frame.XYZ == group]
             if sub.empty:
                 continue
             y = sub.Weekly_Sales.to_numpy()
-            p = sub[['P10', 'P50', 'P90']].to_numpy()
+            p = sub[prediction_columns].to_numpy()
             error = y[:, None]-p
-            pb = np.maximum(np.array([.1,.5,.9])*error, (np.array([.1,.5,.9])-1)*error).mean(axis=0)
+            pb = np.maximum(np.array(levels)*error, (np.array(levels)-1)*error).mean(axis=0)
             mask = y >= 100
             weights = np.where(sub.IsHoliday, 5., 1.)
             metrics.append(dict(Split=split, XYZ=group, N=len(sub),
                 MAE=np.abs(y-p[:,1]).mean(), RMSE=np.sqrt(np.mean((y-p[:,1])**2)),
                 WMAE=np.average(np.abs(y-p[:,1]), weights=weights),
                 MAPE=np.mean(np.abs((y[mask]-p[mask,1])/y[mask])) if mask.any() else np.nan,
-                Pinball10=pb[0], Pinball50=pb[1], Pinball90=pb[2],
-                Coverage80=np.mean((y>=p[:,0]) & (y<=p[:,2])), Width80=np.mean(p[:,2]-p[:,0])))
+                PinballLower=pb[0], Pinball50=pb[1], PinballUpper=pb[2], Alpha=alpha,
+                NominalCoverage=1-alpha,Coverage=np.mean((y>=p[:,0]) & (y<=p[:,2])), Width=np.mean(p[:,2]-p[:,0])))
     metric_df = pd.DataFrame(metrics)
     history_df = pd.DataFrame(history)
     history_df.to_csv(out/'training_history.csv', index=False)
@@ -222,14 +225,14 @@ def lstmq_fit(data, config, output):
     (out/'config.json').write_text(json.dumps(dict(seed=seed, max_epochs=max_epochs,
         batch_size=batch_size, trained_epochs=len(history), hidden_size=config.hidden_size,
         num_layers=config.num_layers, head_size=config.head_size, learning_rate=config.learning_rate,
-        evaluation='rolling one-step ahead', quantiles=[.1,.5,.9], features=data['features'], input_dim=len(data['features']), window=f't-{data["lookback"]-1} through t', feature_audit=data['audit']), indent=2), encoding='utf-8')
+        evaluation='rolling one-step ahead', alpha=alpha, quantiles=levels, features=data['features'], input_dim=len(data['features']), window=f't-{data["lookback"]-1} through t', feature_audit=data['audit']), indent=2), encoding='utf-8')
     print(f'\n訓練完成：實際 {len(history)} epochs，使用最後一個 epoch 的權重；未使用測試資料選擇 epoch。')
     display(history_df.tail())
-    print('整體訓練／測試結果（MAPE、Coverage80 為 0~1 比例）：')
+    print('整體訓練／測試結果（MAPE、Coverage 為 0~1 比例）：')
     display(metric_df[metric_df.XYZ=='All'].round(4))
     print('測試集分群結果（沿用原資料標籤，僅供描述分析）：')
     display(metric_df[metric_df.Split=='test'].round(4))
-    print('P10–P90 的名目覆蓋率為 80%，需連同區間寬度判讀，不是越高越好。')
+    print(f'名目覆蓋率為 {1-alpha:.0%}，需連同區間寬度判讀，不是越高越好。')
     print('結果目錄：', out)
     return dict(model=model, history=history_df, metrics=metric_df, predictions=tables['test'],
                 trained_epochs=len(history), output_dir=out, features=data['features'], feature_audit=data['audit'])
