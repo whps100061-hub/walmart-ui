@@ -1,4 +1,5 @@
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
+from collections.abc import Mapping
 from datetime import date
 
 
@@ -67,3 +68,26 @@ class TrainingConfig:
 
     def to_dict(self):
         return asdict(self)
+
+
+def normalize_config(value=None):
+    """Rebuild stale session objects using today's schema, preserving existing values.
+
+    Do not use isinstance: Streamlit reloads can retain objects of older classes.
+    Missing fields receive current defaults; invalid supplied values still fail validation.
+    """
+    def read(source,name,default):
+        return source.get(name,default) if isinstance(source,Mapping) else getattr(source,name,default)
+
+    def rebuild(cls,source):
+        default=cls()
+        return cls(**{f.name:read(source,f.name,getattr(default,f.name)) for f in fields(cls)})
+
+    default=TrainingConfig()
+    hw_source=read(value,'hw',None)
+    hw=rebuild(HWConfig,hw_source)
+    if read(hw_source,'stl_trend',None) is None and hw.period>=hw.stl_trend:
+        hw=HWConfig(**{**asdict(hw),'stl_trend':hw.period+1+(hw.period%2)})
+    return TrainingConfig(cutoff=read(value,'cutoff',default.cutoff),hw=hw,
+        lgbm=rebuild(LGBMConfig,read(value,'lgbm',None)),
+        lstm=rebuild(LSTMConfig,read(value,'lstm',None)),alpha=read(value,'alpha',default.alpha))

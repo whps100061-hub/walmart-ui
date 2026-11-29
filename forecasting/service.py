@@ -10,9 +10,11 @@ from forecasting.segmentation import classify
 from forecasting.models import hw,lightgbm,lstm
 from forecasting.data_io import validate_predictions
 from forecasting.intervals import columns,quantiles,label
+from forecasting.config import normalize_config
 
 
 def run(tables,config,output,progress=lambda stage:None):
+    config=normalize_config(config)
     config.validate();output=Path(output);output.mkdir(parents=True,exist_ok=True)
     cutoff=pd.Timestamp(config.cutoff)
     progress('預處理')

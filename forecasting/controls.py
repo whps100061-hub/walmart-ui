@@ -1,11 +1,12 @@
 """Streamlit parameter forms; values are applied only by submitting the form."""
 from datetime import date
 import streamlit as st
-from forecasting.config import TrainingConfig,HWConfig,LGBMConfig,LSTMConfig
+from forecasting.config import TrainingConfig,HWConfig,LGBMConfig,LSTMConfig,normalize_config
 
 
 def parameter_form():
-    current=st.session_state.get('training_config',TrainingConfig())
+    current=normalize_config(st.session_state.get('training_config'))
+    st.session_state.training_config=current
     with st.sidebar.form('model_parameters'):
         st.subheader('模型參數')
         cutoff=st.date_input('訓練／回測切分日',value=date.fromisoformat(current.cutoff))
