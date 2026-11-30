@@ -24,3 +24,4 @@ jobs:
       - run: python tests/intervals_test.py
       - run: python tests/config_migration_test.py
       - run: python tests/training_progress_test.py
+      - run: python tests/alpha_presentation_test.py

@@ -1,5 +1,7 @@
 # Walmart Streamlit 決策面板 V4.0
 
+主畫面 alpha 滑桿可即時切換已備妥的區間圖及覆蓋率，無須按套用或重訓。可透過「準備即時演示所需的水準」一次訓練多個 alpha，或依序匯入各水準完整 JSON。未備妥水準明確留白；不以縮放舊區間冒充新模型。結果上傳上限調整為 200 MB，以容納完整歷史與稽核 JSON；原始資料仍限制整批 80 MB。
+
 2026-11-30：訓練頁新增 HW 時序數、LightGBM 迭代、LSTM 輪數／批次／訓練剩餘時間估計與後續推論進度。完整 512×2、20 輪 LSTM 在 CPU 上可能需數小時；可明確選擇「套用快速試跑參數」（LSTM 32×1、3 輪及 LightGBM 各 100 棵），這不是最終專題設定。使用「恢復最終模型參數」恢復正式模型，切分日與 alpha 保留。
 
 每次執行的 `.runs/streamlit-*` 目錄包含 `progress.json`（最新進度）、`progress.jsonl`（歷程），LSTM 每輪寫入 `lstm/training_history.csv`。HW 與 LightGBM 完成後會先寫入 `partial_predictions.csv`，即使後續 LSTM 失敗，也可透過結果匯入檢視已完成模型；未完成的 LSTM 格保留空白。此檔不是可續訓的 checkpoint。進度改善不會加速正式模型運算，時間估計只包含 LSTM 訓練，不含後續訓練集／測試集推論。正在執行的舊版工作請等待完成再更新及重啟，避免丟失記憶體內的模型。

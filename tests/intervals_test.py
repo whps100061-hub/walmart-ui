@@ -65,8 +65,7 @@ class IntervalTests(unittest.TestCase):
         next(x for x in app.selectbox if x.label=='部門').select(1).run(timeout=30)
         self.assertEqual(app.session_state['scope_store'],2)
         self.assertEqual(app.session_state['scope_dept'],1)
-        next(x for x in app.number_input if x.label=='alpha（雙尾總機率）').set_value(.1)
-        next(x for x in app.button if x.label=='套用參數').click().run(timeout=30)
+        next(x for x in app.slider if x.label=='alpha（雙尾總機率）').set_value(.1).run(timeout=30)
         self.assertEqual(app.session_state['training_config'].alpha,.1)
         for bundle in self.bundles:
             app.session_state['bundle']=bundle;app.run(timeout=30)

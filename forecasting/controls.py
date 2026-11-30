@@ -18,8 +18,8 @@ def parameter_form():
     with st.sidebar.form('model_parameters'):
         st.subheader('模型參數')
         cutoff=st.date_input('訓練／回測切分日',value=date.fromisoformat(current.cutoff))
-        alpha=st.number_input('alpha（雙尾總機率）',.01,.50,current.alpha,step=.01,format='%.2f')
-        st.caption(f'名目預測區間：{1-alpha:.0%}；分位數 {alpha/2:.3f}／0.500／{1-alpha/2:.3f}。更改後須重訓。')
+        alpha=current.alpha
+        st.caption('alpha 已移至主畫面；已備妥結果可即時切換，模型參數變更仍須重新訓練。')
         with st.expander('STL + HW',expanded=False):
             period=st.number_input('季節週期（週）',2,104,current.hw.period)
             seasonal=st.number_input('STL 平滑視窗（奇數）',7,51,current.hw.seasonal,step=2)

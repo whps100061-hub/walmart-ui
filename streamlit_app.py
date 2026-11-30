@@ -6,12 +6,14 @@ import os
 from pathlib import Path
 import threading
 import uuid
+from dataclasses import replace
 import pandas as pd
 import streamlit as st
 from forecasting.charts import matrix,filter_scope
 from forecasting.controls import parameter_form
 from forecasting.data_io import read_table,to_table,role,load_result
 from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compare_runs,comparison_signature
+from forecasting.presentation import remember,available_results,select_result
 
 st.set_page_config(page_title='Walmart｜三模型決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
 st.markdown('''<style>
@@ -79,36 +81,61 @@ with st.sidebar.expander('多檔原始資料',expanded=False):
 config=parameter_form()
 authorized=allowed_to_train()
 tables=st.session_state.get('tables',[])
+base_bundle=st.session_state.get('bundle',{})
+runs=st.session_state.setdefault('interval_runs',{})
+remember(runs,base_bundle)
+if base_bundle.get('predictions') and st.session_state.get('alpha_source_id')!=id(base_bundle):
+    st.session_state.main_alpha=frame_alpha(pd.DataFrame(base_bundle['predictions']))
+    st.session_state.alpha_source_id=id(base_bundle)
+if 'main_alpha' not in st.session_state:st.session_state.main_alpha=config.alpha
+alpha=st.slider('alpha（雙尾總機率）',min_value=.01,max_value=.50,step=.01,key='main_alpha',
+                help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
+config=replace(config,alpha=alpha)
+st.session_state.training_config=config
+options=available_results(runs,base_bundle)
+st.caption(f'選定水準：{1-alpha:.0%}｜P{alpha*50:g}–P{100-alpha*50:g}｜已備妥 alpha：'+
+           ('、'.join(f'{a:g}' for a in sorted(options)) or '尚無結果'))
+with st.expander('準備即時演示所需的水準',expanded=False):
+    levels=st.multiselect('預先訓練的 alpha',[.01,.05,.10,.15,.20,.25,.30,.40,.50],default=[.05,.10,.20])
+    st.caption('這一步會依序訓練所選水準，可能耗時；完成後拖動主畫面 alpha 即可切圖，無須套用或重訓。已有各水準完整 JSON 也可依序從側欄載入。')
+    prepare_clicked=st.button('預先訓練所選水準',disabled=not tables or not authorized or not levels)
 train_clicked=st.sidebar.button('開始三模型訓練',type='primary',disabled=not tables or not authorized,width='stretch')
-if train_clicked:
+if train_clicked or prepare_clicked:
     lock=training_lock()
     if not lock.acquire(blocking=False):st.warning('已有訓練任務執行中，請稍後再試。')
     else:
         try:
             from forecasting.service import run
-            folder=Path(__file__).parent/'.runs'/('streamlit-'+uuid.uuid4().hex)
             live_progress=st.empty()
             with st.status('執行原專題模型流程',expanded=True) as status:
-                def progress(stage):
-                    status.update(label='正在執行：'+stage)
-                    live_progress.info(stage)
-                bundle=run(tables,config,folder,progress)
+                for level in (sorted(set(levels+[alpha])) if prepare_clicked else [alpha]):
+                    folder=Path(__file__).parent/'.runs'/('streamlit-'+uuid.uuid4().hex)
+                    def progress(stage):
+                        status.update(label=f'alpha={level:g}｜'+stage)
+                        live_progress.info(stage)
+                    completed=run(tables,replace(config,alpha=level),folder,progress)
+                    remember(runs,completed)
+                    st.session_state.bundle=completed
+                    st.session_state.source='本次模型訓練'
                 status.update(label='三模型訓練完成',state='complete',expanded=False)
             live_progress.success('訓練及評估完成，結果已儲存。')
-            st.session_state.bundle=bundle;st.session_state.source='本次模型訓練'
             st.session_state.pop('display_start',None)
         except Exception as error:
             st.error('訓練未完成：'+str(error))
         finally:lock.release()
 
-bundle=st.session_state.get('bundle',{})
+base_bundle=st.session_state.get('bundle',{})
+remember(runs,base_bundle)
+options=available_results(runs,base_bundle)
+bundle=select_result(options,alpha)
+if base_bundle:
+    st.session_state.alpha_source_id=id(base_bundle)
+if not bundle and base_bundle.get('predictions'):
+    st.info(f'alpha={alpha:g} 尚未備妥，因此不顯示其他水準的舊曲線。請選上方已備妥的 alpha 即時演示，或展開「準備即時演示所需的水準」。')
 predictions=pd.DataFrame(bundle.get('predictions',[]))
 history=pd.DataFrame(bundle.get('history',[]))
-catalog=scope_catalog(predictions,history,tables)
-signature=comparison_signature(bundle)
-if signature:
-    runs=st.session_state.setdefault('interval_runs',{})
-    runs[(signature,frame_alpha(predictions))]=bundle
+catalog=scope_catalog(pd.DataFrame(base_bundle.get('predictions',[])),pd.DataFrame(base_bundle.get('history',[])),tables)
+signature=comparison_signature(base_bundle)
 filters=st.columns([1,1,1.5,1,1,1])
 stores=['全部']+sorted(catalog.Store.unique().tolist())
 if st.session_state.get('scope_store') not in stores:st.session_state.scope_store='全部'
@@ -132,7 +159,11 @@ exported=selected[selected.Date.isin(display_dates)] if not selected.empty else 
 if catalog.empty:st.info('請先確認原始資料或載入預測結果，門市／部門選單才會有可查詢編號。')
 if not selected.empty:
     result_alpha=frame_alpha(selected)
-    st.caption(f'目前結果 alpha={result_alpha:g}｜名目覆蓋率 {1-result_alpha:.0%}｜P{result_alpha*50:g}–P{100-result_alpha*50:g}；變更 alpha 後須套用並重訓。')
+    st.caption(f'目前結果 alpha={result_alpha:g}｜名目覆蓋率 {1-result_alpha:.0%}｜P{result_alpha*50:g}–P{100-result_alpha*50:g}；切換已備妥水準不會重訓。')
+    summary=coverage_table(exported)
+    summary=summary[summary['分群'].eq('整體')] if not summary.empty else summary
+    if not summary.empty:
+        st.caption('目前範圍實際覆蓋率｜'+'　'.join(f'{row["模型"]}：{row["實際覆蓋率"]:.1%}' for _,row in summary.iterrows()))
 tabs=st.tabs(['12 圖總覽','資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較'])
 with tabs[0]:
     st.plotly_chart(matrix(selected,past,start if start!='尚無資料' else None,weeks,history_weeks,
