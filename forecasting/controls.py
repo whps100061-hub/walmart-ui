@@ -1,11 +1,19 @@
 """Streamlit parameter forms; values are applied only by submitting the form."""
 from datetime import date
+from dataclasses import replace
 import streamlit as st
 from forecasting.config import TrainingConfig,HWConfig,LGBMConfig,LSTMConfig,normalize_config
 
 
 def parameter_form():
     current=normalize_config(st.session_state.get('training_config'))
+    if st.sidebar.button('套用快速試跑參數'):
+        current=replace(current,lgbm=replace(current.lgbm,grid_search=False,n_estimators=100),
+                        lstm=replace(current.lstm,hidden_size=32,num_layers=1,epochs=3,batch_size=256))
+        st.sidebar.info('已改為快速試跑：LSTM 32 單元／1 層／3 輪、LightGBM 各 100 棵。按開始訓練執行；結果不代表最終專題設定。')
+    st.sidebar.caption('最終 LSTM 512 單元 × 2 層 × 20 輪在 CPU 上可能需數小時。快速試跑會降低模型規模；正式結果請恢復最終設定。')
+    if st.sidebar.button('恢復最終模型參數'):
+        current=replace(TrainingConfig(),cutoff=current.cutoff,alpha=current.alpha)
     st.session_state.training_config=current
     with st.sidebar.form('model_parameters'):
         st.subheader('模型參數')

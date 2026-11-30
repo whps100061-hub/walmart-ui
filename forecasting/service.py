@@ -1,6 +1,7 @@
 """Training orchestration. No UI imports; callers receive progress and a serializable bundle."""
 import json
 import hashlib
+import time
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -16,6 +17,14 @@ from forecasting.config import normalize_config
 def run(tables,config,output,progress=lambda stage:None):
     config=normalize_config(config)
     config.validate();output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    notify=progress
+    started=time.monotonic()
+    def progress(message):
+        event={'message':message,'elapsed_seconds':round(time.monotonic()-started,1)}
+        (output/'progress.json').write_text(json.dumps(event,ensure_ascii=False),encoding='utf8')
+        with (output/'progress.jsonl').open('a',encoding='utf8') as log:
+            log.write(json.dumps(event,ensure_ascii=False)+'\n')
+        notify(message)
     cutoff=pd.Timestamp(config.cutoff)
     progress('預處理')
     raw=prepare(tables,config.cutoff,config.lstm.lookback)
@@ -26,14 +35,22 @@ def run(tables,config,output,progress=lambda stage:None):
     progress('XYZ 分類')
     frame,classification,thresholds=classify(frame)
     progress('STL + HW')
-    hw_result=hw.train(frame,cutoff,config.hw,config.alpha)
+    hw_result=hw.train(frame,cutoff,config.hw,config.alpha,progress)
+    keys=['Store','Dept','Date']
+    partial=frame.loc[frame.Date>=cutoff,keys+['Weekly_Sales','IsHoliday','XYZ']].merge(hw_result,on=keys,validate='one_to_one')
+    partial['IntervalAlpha']=config.alpha
+    partial.to_csv(output/'partial_predictions.csv',index=False)
     progress('LightGBM')
-    lgbm_result,lgbm_audit=lightgbm.train(frame,cutoff,config.lgbm,config.alpha)
+    lgbm_result,lgbm_audit=lightgbm.train(frame,cutoff,config.lgbm,config.alpha,progress)
+    partial=partial.merge(lgbm_result,on=keys,validate='one_to_one')
+    names=columns('LGBM',config.alpha)
+    partial[names]=np.sort(partial[names].to_numpy(),axis=1)
+    partial.to_csv(output/'partial_predictions.csv',index=False)
     progress('LSTM')
     context={'df_fe_full':frame,'SELECTED_FEATURES':selected,'TEST_START':cutoff,
              'config':config.lstm,'X_train':frame.loc[frame.Date<cutoff,FINAL_FEATURES]}
     data=lstm.lstmq_prepare_selected(context)
-    lstm_result=lstm.lstmq_fit(data,config.lstm,output/'lstm',config.alpha)
+    lstm_result=lstm.lstmq_fit(data,config.lstm,output/'lstm',config.alpha,progress)
     keys=['Store','Dept','Date']
     base=frame.loc[frame.Date>=cutoff,keys+['Weekly_Sales','IsHoliday','XYZ','CV','XYZ_Fallback']].copy()
     base=base.merge(hw_result,on=keys,validate='one_to_one').merge(lgbm_result,on=keys,validate='one_to_one')

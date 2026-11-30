@@ -1,5 +1,9 @@
 # Walmart Streamlit 決策面板 V4.0
 
+2026-11-30：訓練頁新增 HW 時序數、LightGBM 迭代、LSTM 輪數／批次／訓練剩餘時間估計與後續推論進度。完整 512×2、20 輪 LSTM 在 CPU 上可能需數小時；可明確選擇「套用快速試跑參數」（LSTM 32×1、3 輪及 LightGBM 各 100 棵），這不是最終專題設定。使用「恢復最終模型參數」恢復正式模型，切分日與 alpha 保留。
+
+每次執行的 `.runs/streamlit-*` 目錄包含 `progress.json`（最新進度）、`progress.jsonl`（歷程），LSTM 每輪寫入 `lstm/training_history.csv`。HW 與 LightGBM 完成後會先寫入 `partial_predictions.csv`，即使後續 LSTM 失敗，也可透過結果匯入檢視已完成模型；未完成的 LSTM 格保留空白。此檔不是可續訓的 checkpoint。進度改善不會加速正式模型運算，時間估計只包含 LSTM 訓練，不含後續訓練集／測試集推論。正在執行的舊版工作請等待完成再更新及重啟，避免丟失記憶體內的模型。
+
 2026-11-29：原始資料確認後即可指定門市／部門；新增可調 alpha、動態預測區間與共同樣本覆蓋率比較。操作及計算定義見 [alpha 與覆蓋率](docs/alpha-coverage.md)。
 
 2026-11-28：已套用使用者最終 Notebook 的三模型參數與雙層 512 單元 LSTM。參數對照、安裝、回歸測試、正式資料完整訓練及 UI 驗收請見 [完整測試步驟](docs/final-parameters-testing.md)。

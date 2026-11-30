@@ -105,7 +105,8 @@ def lstmq_prepare_selected(context):
                 pairs=pairs,dates=dates,labels=labels,lookback=lookback,cut=cut,
                 features=features,feature_mean=feature_mean,feature_std=feature_std,audit=audit)
 
-def lstmq_fit(data, config, output, alpha=.2):
+def lstmq_fit(data, config, output, alpha=.2, progress=lambda message:None):
+    import time
     from forecasting.intervals import quantiles,label
     levels=quantiles(alpha)
     prediction_columns=[label(q) for q in levels]
@@ -161,6 +162,10 @@ def lstmq_fit(data, config, output, alpha=.2):
     history = []
     print(f'LSTM-Q 裝置：{device}；固定 {max_epochs} epochs；不留驗證集，不使用 early stopping')
     print('訓練 loss 是縮放後的平均 Pinball loss；下方評估表還原美元尺度。')
+    training_started=time.monotonic()
+    last_report=training_started
+    batches_per_epoch=(len(data['indices']['train'])+batch_size-1)//batch_size
+    progress(f'LSTM 裝置={device}｜{len(data["indices"]["train"]):,} 筆｜{max_epochs} 輪，每輪 {batches_per_epoch} 批次')
     for epoch in range(1, max_epochs+1):
         model.train()
         index = data['indices']['train'][rng.permutation(len(data['indices']['train']))]
@@ -173,8 +178,17 @@ def lstmq_fit(data, config, output, alpha=.2):
             nn.utils.clip_grad_norm_(model.parameters(), 1.)
             optimizer.step()
             total += value.item()*len(target)
+            now=time.monotonic()
+            if now-last_report>=5 or start+batch_size>=len(index):
+                completed=(epoch-1)*batches_per_epoch+start//batch_size+1
+                elapsed=now-training_started
+                remaining=elapsed/completed*(max_epochs*batches_per_epoch-completed)
+                progress(f'LSTM 訓練 {epoch}/{max_epochs} 輪｜批次 {start//batch_size+1}/{batches_per_epoch}｜'
+                         f'已用 {elapsed/60:.1f} 分鐘｜訓練剩餘約 {remaining/60:.1f} 分鐘（不含評估）')
+                last_report=now
         train_loss = total/len(index)
         history.append(dict(epoch=epoch, train_loss=train_loss))
+        pd.DataFrame(history).to_csv(out/'training_history.csv',index=False)
         print(f'Epoch {epoch:02d} | train={train_loss:.6f}', flush=True)
         if not np.isfinite(train_loss):
             raise RuntimeError('訓練損失非有限值')
@@ -182,11 +196,17 @@ def lstmq_fit(data, config, output, alpha=.2):
     metrics, tables = [], {}
     for split in ['train', 'test']:
         index = data['indices'][split]
+        progress(f'LSTM {split} 集推論與評估｜{len(index):,} 筆；訓練已完成')
+        last_report=time.monotonic()
         predicted = []
         with torch.no_grad():
             for start in range(0, len(index), batch_size):
                 seq, target, scale = batch(index[start:start+batch_size])
                 predicted.append((model(seq)*scale[:, None]).cpu().numpy())
+                now=time.monotonic()
+                if now-last_report>=5 or start+batch_size>=len(index):
+                    progress(f'LSTM {split} 集推論 {min(start+batch_size,len(index)):,}/{len(index):,} 筆')
+                    last_report=now
         pred = np.concatenate(predicted)
         g, t = index.T
         frame = data['pairs'].iloc[g].reset_index(drop=True).copy()

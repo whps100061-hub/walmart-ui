@@ -33,9 +33,10 @@ def fit_series(values, horizon, config, alpha=.2):
     return {f'{label(q)}_HW': forecast+norm.ppf(q)*residual*config.interval_scale for q in quantiles(alpha)}, method
 
 
-def train(frame, cutoff, config, alpha=.2):
+def train(frame, cutoff, config, alpha=.2, progress=lambda message:None):
     frames=[]
-    for (store, dept), group in frame.groupby(['Store','Dept']):
+    groups=frame.groupby(['Store','Dept'])
+    for index,((store, dept), group) in enumerate(groups,1):
         group=group.sort_values('Date')
         history=group.loc[group.Date < cutoff, 'Weekly_Sales'].to_numpy()
         target=group.loc[group.Date >= cutoff, ['Date']].copy()
@@ -43,6 +44,7 @@ def train(frame, cutoff, config, alpha=.2):
             continue
         predictions, method=fit_series(history, len(target), config, alpha)
         frames.append(target.assign(Store=store, Dept=dept, HW_Method=method, **predictions))
+        if index==1 or index%25==0 or index==len(groups):progress(f'STL + HW 時序 {index:,}/{len(groups):,}')
     if not frames:
         raise ValueError('HW 沒有可訓練與回測的共同時序。')
     return pd.concat(frames, ignore_index=True)

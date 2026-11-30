@@ -7,7 +7,7 @@ from forecasting.features import FINAL_FEATURES
 from forecasting.intervals import quantiles,label
 
 
-def train(frame,cutoff,config,alpha=.2):
+def train(frame,cutoff,config,alpha=.2,progress=lambda message:None):
     history=frame[frame.Date<cutoff]
     target=frame[frame.Date>=cutoff]
     x=history[FINAL_FEATURES].fillna(0);y=history.Weekly_Sales
@@ -24,9 +24,11 @@ def train(frame,cutoff,config,alpha=.2):
         raise ValueError('網格搜尋需要切分日前最後 13 週驗證資料與更早的訓練資料。')
     result=target[['Store','Dept','Date']].copy();audit={}
     for index,q in enumerate(quantiles(alpha)):
+        progress(f'LightGBM {label(q)}：開始訓練'+('（含 24 組搜尋）' if config.grid_search else ''))
         selected={};best_loss=float('inf')
         if config.grid_search:
-            for candidate in grid:
+            for trial_index,candidate in enumerate(grid,1):
+                progress(f'LightGBM {label(q)} 搜尋 {trial_index}/{len(grid)}')
                 trial=lgb.LGBMRegressor(**{**base,**candidate,'learning_rate':.1,'n_estimators':2000},objective='quantile',alpha=q)
                 trial.fit(x.loc[split],y.loc[split],eval_set=[(x.loc[~split],y.loc[~split])],callbacks=[lgb.early_stopping(50,verbose=False)])
                 loss=mean_pinball_loss(y.loc[~split],trial.predict(x.loc[~split]),alpha=q)
@@ -36,6 +38,10 @@ def train(frame,cutoff,config,alpha=.2):
         model=lgb.LGBMRegressor(**params)
         callbacks=([lgb.early_stopping(config.stopping_rounds,min_delta=config.min_delta,verbose=False)]
                    if config.stopping_rounds > 0 else [])
+        def report_iteration(env):
+            if env.iteration==0 or (env.iteration+1)%50==0 or env.iteration+1==trees:
+                progress(f'LightGBM {label(q)} 迭代 {env.iteration+1}/{trees}')
+        callbacks.append(report_iteration)
         model.fit(x.iloc[:-val_size],y.iloc[:-val_size],eval_set=[(x.iloc[-val_size:],y.iloc[-val_size:])],
             callbacks=callbacks)
         result[f'{label(q)}_LGBM']=model.predict(target[FINAL_FEATURES].fillna(0))

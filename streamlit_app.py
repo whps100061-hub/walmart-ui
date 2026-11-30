@@ -87,10 +87,14 @@ if train_clicked:
         try:
             from forecasting.service import run
             folder=Path(__file__).parent/'.runs'/('streamlit-'+uuid.uuid4().hex)
+            live_progress=st.empty()
             with st.status('執行原專題模型流程',expanded=True) as status:
-                def progress(stage):status.update(label='正在執行：'+stage);st.write(stage)
+                def progress(stage):
+                    status.update(label='正在執行：'+stage)
+                    live_progress.info(stage)
                 bundle=run(tables,config,folder,progress)
                 status.update(label='三模型訓練完成',state='complete',expanded=False)
+            live_progress.success('訓練及評估完成，結果已儲存。')
             st.session_state.bundle=bundle;st.session_state.source='本次模型訓練'
             st.session_state.pop('display_start',None)
         except Exception as error:
