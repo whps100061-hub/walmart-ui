@@ -21,13 +21,13 @@ class IntervalTests(unittest.TestCase):
         cls.bundles=[]
         cls.config=TrainingConfig(lgbm=LGBMConfig(n_estimators=10,min_child_samples=5),
                                   lstm=LSTMConfig(hidden_size=8,epochs=1,batch_size=32))
-        for alpha in [.1,.05]:
+        for alpha in [.1,.3]:
             folder=Path(f'.runs/interval-test/{alpha}');folder.mkdir(parents=True,exist_ok=True)
             with (folder/'run.log').open('w',encoding='utf8') as out,contextlib.redirect_stdout(out):
                 cls.bundles.append(run(fixture(),replace(cls.config,alpha=alpha),folder))
 
     def test_models_and_roundtrip(self):
-        for alpha,bundle in zip([.1,.05],self.bundles):
+        for alpha,bundle in zip([.1,.3],self.bundles):
             frame=pd.DataFrame(bundle['predictions'])
             for model in ['HW','LGBM','LSTM']:
                 self.assertTrue(set(columns(model,alpha))<=set(frame))
@@ -65,7 +65,7 @@ class IntervalTests(unittest.TestCase):
         next(x for x in app.selectbox if x.label=='部門').select(1).run(timeout=30)
         self.assertEqual(app.session_state['scope_store'],2)
         self.assertEqual(app.session_state['scope_dept'],1)
-        next(x for x in app.slider if x.label=='alpha（雙尾總機率）').set_value(.1).run(timeout=30)
+        next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.1).run(timeout=30)
         self.assertEqual(app.session_state['training_config'].alpha,.1)
         for bundle in self.bundles:
             app.session_state['bundle']=bundle;app.run(timeout=30)

@@ -26,3 +26,4 @@ jobs:
       - run: python tests/training_progress_test.py
       - run: python tests/alpha_presentation_test.py
       - run: python tests/gpu_runtime_test.py
+      - run: python tests/public_app_test.py

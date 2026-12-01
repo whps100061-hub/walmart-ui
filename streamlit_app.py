@@ -14,6 +14,7 @@ from forecasting.controls import parameter_form
 from forecasting.data_io import read_table,to_table,role,load_result
 from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compare_runs,comparison_signature
 from forecasting.presentation import remember,available_results,select_result
+from forecasting.intervals import PUBLIC_ALPHAS
 
 st.set_page_config(page_title='Walmart｜三模型決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
 st.markdown('''<style>
@@ -88,7 +89,8 @@ if base_bundle.get('predictions') and st.session_state.get('alpha_source_id')!=i
     st.session_state.main_alpha=frame_alpha(pd.DataFrame(base_bundle['predictions']))
     st.session_state.alpha_source_id=id(base_bundle)
 if 'main_alpha' not in st.session_state:st.session_state.main_alpha=config.alpha
-alpha=st.slider('alpha（雙尾總機率）',min_value=.01,max_value=.50,step=.01,key='main_alpha',
+if st.session_state.main_alpha not in PUBLIC_ALPHAS:st.session_state.main_alpha=.2
+alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),key='main_alpha',
                 help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
 config=replace(config,alpha=alpha)
 st.session_state.training_config=config
@@ -96,7 +98,7 @@ options=available_results(runs,base_bundle)
 st.caption(f'選定水準：{1-alpha:.0%}｜P{alpha*50:g}–P{100-alpha*50:g}｜已備妥 alpha：'+
            ('、'.join(f'{a:g}' for a in sorted(options)) or '尚無結果'))
 with st.expander('準備即時演示所需的水準',expanded=False):
-    levels=st.multiselect('預先訓練的 alpha',[.01,.05,.10,.15,.20,.25,.30,.40,.50],default=[.05,.10,.20])
+    levels=st.multiselect('預先訓練的 alpha',list(PUBLIC_ALPHAS),default=list(PUBLIC_ALPHAS))
     st.caption('這一步會依序訓練所選水準，可能耗時；完成後拖動主畫面 alpha 即可切圖，無須套用或重訓。已有各水準完整 JSON 也可依序從側欄載入。')
     prepare_clicked=st.button('預先訓練所選水準',disabled=not tables or not authorized or not levels)
 train_clicked=st.sidebar.button('開始三模型訓練',type='primary',disabled=not tables or not authorized,width='stretch')

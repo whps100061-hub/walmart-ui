@@ -1,5 +1,7 @@
 # Walmart Streamlit 決策面板 V4.0
 
+公開展示網址：https://walmart-forecast-dashboard.streamlit.app/ 。公開 repository 為 `whps100061-hub/walmart-ui-demo`，入口 `public_app/streamlit_app.py`；本 repository 保留完整訓練工具。主畫面 alpha 固定 0.1、0.2、0.3、0.4、0.5，尚未發布的水準不顯示其他水準的曲線。
+
 GPU 執行：獨立 `.venv-gpu` 配合 `start-gpu.ps1`（8502 埠）；側欄可選 LSTM auto／CUDA／CPU。4 GB 顯存支援小批次梯度累積，保留原 Batch size 的更新次數。安裝、驗證與換電腦展示方式見 [GPU 說明](docs/gpu.md)。
 
 主畫面 alpha 滑桿可即時切換已備妥的區間圖及覆蓋率，無須按套用或重訓。可透過「準備即時演示所需的水準」一次訓練多個 alpha，或依序匯入各水準完整 JSON。未備妥水準明確留白；不以縮放舊區間冒充新模型。結果上傳上限調整為 200 MB，以容納完整歷史與稽核 JSON；原始資料仍限制整批 80 MB。

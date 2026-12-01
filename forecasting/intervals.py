@@ -3,6 +3,8 @@ import numpy as np
 import pandas as pd
 import json
 
+PUBLIC_ALPHAS=(.1,.2,.3,.4,.5)
+
 
 def quantiles(alpha=.2):
     if not .01 <= float(alpha) <= .5:
@@ -59,6 +61,10 @@ def comparison_signature(bundle):
     audit=bundle.get('audit',{})
     if not audit.get('data_sha256') or not audit.get('config'):return None
     config=dict(audit['config']);config.pop('alpha',None)
+    # Runtime selection does not change the model specification; legacy outputs predate these fields.
+    if 'lstm' in config:
+        config['lstm']=dict(config['lstm'])
+        config['lstm'].pop('device',None);config['lstm'].pop('gpu_microbatch',None)
     return audit['data_sha256']+json.dumps(config,sort_keys=True)
 
 

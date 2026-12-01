@@ -25,10 +25,10 @@ class PresentationTests(unittest.TestCase):
             self.assertEqual(train.call_count,0)
             next(x for x in app.button if x.label=='預先訓練所選水準').click().run(timeout=30)
             self.assertEqual(len(app.exception),0)
-            self.assertEqual([call.args[1].alpha for call in train.call_args_list],[.05,.1,.2])
-            self.assertEqual(len(app.session_state['interval_runs']),3)
-            next(x for x in app.slider if x.label=='alpha（雙尾總機率）').set_value(.05).run(timeout=30)
-            self.assertEqual(train.call_count,3)
+            self.assertEqual([call.args[1].alpha for call in train.call_args_list],[.1,.2,.3,.4,.5])
+            self.assertEqual(len(app.session_state['interval_runs']),5)
+            next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.4).run(timeout=30)
+            self.assertEqual(train.call_count,5)
 
     def test_exact_selection_and_source_isolation(self):
         runs={};a=result(.1);b=result(.2);other=result(.05,'other')
@@ -46,17 +46,17 @@ class PresentationTests(unittest.TestCase):
         app.session_state['bundle']=b;app.session_state['interval_runs']=runs
         with patch('forecasting.service.run',side_effect=AssertionError('Slider must never train')):
             app.run(timeout=30)
-            slider=next(x for x in app.slider if x.label=='alpha（雙尾總機率）')
+            slider=next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）')
             slider.set_value(.1).run(timeout=30)
             self.assertEqual(len(app.exception),0)
             captions=' '.join(x.value for x in app.caption)
             self.assertIn('P5–P95',captions)
             self.assertIn('HW：100.0%',captions)
             self.assertIn('P95_HW',app.dataframe[0].value.columns)
-            next(x for x in app.slider if x.label=='alpha（雙尾總機率）').set_value(.2).run(timeout=30)
+            next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.2).run(timeout=30)
             self.assertIn('HW：0.0%',' '.join(x.value for x in app.caption))
             self.assertIn('P90_HW',app.dataframe[0].value.columns)
-            next(x for x in app.slider if x.label=='alpha（雙尾總機率）').set_value(.15).run(timeout=30)
+            next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.3).run(timeout=30)
             self.assertTrue(any('尚未備妥' in x.value for x in app.info))
             self.assertEqual(len(app.exception),0)
 
