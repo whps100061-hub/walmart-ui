@@ -36,6 +36,8 @@ class LSTMConfig:
     learning_rate: float = .003
     num_layers: int = 2
     head_size: int = 32
+    device: str = 'auto'
+    gpu_microbatch: int = 64
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,7 @@ class TrainingConfig:
         if not (1 <= self.lstm.epochs <= 200 and 2 <= self.lstm.lookback <= 104
                 and 1 <= self.lstm.hidden_size <= 1024 and self.lstm.batch_size >= 1
                 and 1 <= self.lstm.num_layers <= 4 and 1 <= self.lstm.head_size <= 256
+                and self.lstm.device in ('auto','cpu','cuda') and 1 <= self.lstm.gpu_microbatch <= 1024
                 and 0 < self.lstm.learning_rate <= 1):
             raise ValueError('LSTM 參數超出有效範圍。')
 

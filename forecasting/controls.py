@@ -3,6 +3,11 @@ from datetime import date
 from dataclasses import replace
 import streamlit as st
 from forecasting.config import TrainingConfig,HWConfig,LGBMConfig,LSTMConfig,normalize_config
+from forecasting.runtime import runtime_info
+
+
+@st.cache_resource
+def hardware_info():return runtime_info()
 
 
 def parameter_form():
@@ -15,6 +20,9 @@ def parameter_form():
     if st.sidebar.button('恢復最終模型參數'):
         current=replace(TrainingConfig(),cutoff=current.cutoff,alpha=current.alpha)
     st.session_state.training_config=current
+    info=hardware_info()
+    st.sidebar.caption(f'執行環境：{info["device_name"]}｜PyTorch {info["torch"]}'+
+                       (f'｜顯存 {info["vram_gb"]} GB' if info['cuda_available'] else '｜CUDA 不可用'))
     with st.sidebar.form('model_parameters'):
         st.subheader('模型參數')
         cutoff=st.date_input('訓練／回測切分日',value=date.fromisoformat(current.cutoff))
@@ -41,6 +49,10 @@ def parameter_form():
             stopping=st.number_input('Early stopping 輪數（0＝停用）',0,1000,current.lgbm.stopping_rounds)
             delta=st.number_input('最小改善幅度',0.,100.,current.lgbm.min_delta,step=.1)
         with st.expander('LSTM',expanded=False):
+            device=st.selectbox('LSTM 運算裝置',['auto','cuda','cpu'],index=['auto','cuda','cpu'].index(current.lstm.device),
+                                format_func=lambda x:{'auto':'自動（有 CUDA 優先 GPU）','cuda':'NVIDIA GPU（CUDA）','cpu':'CPU'}[x])
+            microbatch=st.number_input('GPU 每次運算樣本數',1,1024,current.lstm.gpu_microbatch)
+            st.caption('GPU 分小批累積梯度，保留原 Batch size 的更新次數。4 GB 顯存先使用 64；若記憶體不足可改為 32 或 16。')
             lookback=st.number_input('LSTM 歷史視窗（週）',2,104,current.lstm.lookback)
             hidden=st.number_input('隱藏單元數',8,1024,current.lstm.hidden_size,step=8)
             layers=st.number_input('LSTM 層數',1,4,current.lstm.num_layers)
@@ -52,7 +64,7 @@ def parameter_form():
     if submitted:
         updated=TrainingConfig(str(cutoff),HWConfig(period,seasonal,damped,moving,stl_trend,None if trend=='無' else 'add',interval_scale),
             LGBMConfig(grid,None,rate,leaves,depth,samples,stopping,delta,quantile_trees),
-            LSTMConfig(lookback,hidden,epochs,batch,lr,layers,head),alpha)
+            LSTMConfig(lookback,hidden,epochs,batch,lr,layers,head,device,microbatch),alpha)
         try:
             updated.validate();st.session_state.training_config=updated
             st.sidebar.success('參數已套用；按「開始訓練」產生新結果。')

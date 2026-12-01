@@ -108,6 +108,7 @@ def lstmq_prepare_selected(context):
 def lstmq_fit(data, config, output, alpha=.2, progress=lambda message:None):
     import time
     from forecasting.intervals import quantiles,label
+    from forecasting.runtime import select_device
     levels=quantiles(alpha)
     prediction_columns=[label(q) for q in levels]
     import json
@@ -126,7 +127,8 @@ def lstmq_fit(data, config, output, alpha=.2, progress=lambda message:None):
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
     torch.set_num_threads(4)
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    device = select_device(config.device)
+    microbatch=min(batch_size,config.gpu_microbatch) if device.type=='cuda' else batch_size
     out = Path(output)
     out.mkdir(parents=True, exist_ok=True)
     taus = torch.tensor(levels, device=device)
@@ -165,19 +167,21 @@ def lstmq_fit(data, config, output, alpha=.2, progress=lambda message:None):
     training_started=time.monotonic()
     last_report=training_started
     batches_per_epoch=(len(data['indices']['train'])+batch_size-1)//batch_size
-    progress(f'LSTM 裝置={device}｜{len(data["indices"]["train"]):,} 筆｜{max_epochs} 輪，每輪 {batches_per_epoch} 批次')
+    progress(f'LSTM 裝置={device}｜{len(data["indices"]["train"]):,} 筆｜{max_epochs} 輪，每輪 {batches_per_epoch} 批次｜實際分批 {microbatch}')
     for epoch in range(1, max_epochs+1):
         model.train()
         index = data['indices']['train'][rng.permutation(len(data['indices']['train']))]
         total = 0.
         for start in range(0, len(index), batch_size):
-            seq, target, scale = batch(index[start:start+batch_size])
+            logical=index[start:start+batch_size]
             optimizer.zero_grad()
-            value = loss(model(seq), target)
-            value.backward()
+            for offset in range(0,len(logical),microbatch):
+                seq,target,scale=batch(logical[offset:offset+microbatch])
+                value=loss(model(seq),target)
+                (value*(len(target)/len(logical))).backward()
+                total+=value.item()*len(target)
             nn.utils.clip_grad_norm_(model.parameters(), 1.)
             optimizer.step()
-            total += value.item()*len(target)
             now=time.monotonic()
             if now-last_report>=5 or start+batch_size>=len(index):
                 completed=(epoch-1)*batches_per_epoch+start//batch_size+1
@@ -200,12 +204,12 @@ def lstmq_fit(data, config, output, alpha=.2, progress=lambda message:None):
         last_report=time.monotonic()
         predicted = []
         with torch.no_grad():
-            for start in range(0, len(index), batch_size):
-                seq, target, scale = batch(index[start:start+batch_size])
+            for start in range(0, len(index), microbatch):
+                seq, target, scale = batch(index[start:start+microbatch])
                 predicted.append((model(seq)*scale[:, None]).cpu().numpy())
                 now=time.monotonic()
-                if now-last_report>=5 or start+batch_size>=len(index):
-                    progress(f'LSTM {split} 集推論 {min(start+batch_size,len(index)):,}/{len(index):,} 筆')
+                if now-last_report>=5 or start+microbatch>=len(index):
+                    progress(f'LSTM {split} 集推論 {min(start+microbatch,len(index)):,}/{len(index):,} 筆')
                     last_report=now
         pred = np.concatenate(predicted)
         g, t = index.T
@@ -245,6 +249,7 @@ def lstmq_fit(data, config, output, alpha=.2, progress=lambda message:None):
     (out/'config.json').write_text(json.dumps(dict(seed=seed, max_epochs=max_epochs,
         batch_size=batch_size, trained_epochs=len(history), hidden_size=config.hidden_size,
         num_layers=config.num_layers, head_size=config.head_size, learning_rate=config.learning_rate,
+        device=str(device), gpu_microbatch=microbatch, torch_version=torch.__version__,
         evaluation='rolling one-step ahead', alpha=alpha, quantiles=levels, features=data['features'], input_dim=len(data['features']), window=f't-{data["lookback"]-1} through t', feature_audit=data['audit']), indent=2), encoding='utf-8')
     print(f'\n訓練完成：實際 {len(history)} epochs，使用最後一個 epoch 的權重；未使用測試資料選擇 epoch。')
     display(history_df.tail())
@@ -255,4 +260,5 @@ def lstmq_fit(data, config, output, alpha=.2, progress=lambda message:None):
     print(f'名目覆蓋率為 {1-alpha:.0%}，需連同區間寬度判讀，不是越高越好。')
     print('結果目錄：', out)
     return dict(model=model, history=history_df, metrics=metric_df, predictions=tables['test'],
-                trained_epochs=len(history), output_dir=out, features=data['features'], feature_audit=data['audit'])
+                trained_epochs=len(history), output_dir=out, features=data['features'], feature_audit=data['audit'],
+                device=str(device),microbatch=microbatch)

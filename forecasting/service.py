@@ -17,6 +17,8 @@ from forecasting.config import normalize_config
 def run(tables,config,output,progress=lambda stage:None):
     config=normalize_config(config)
     config.validate();output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    from forecasting.runtime import select_device
+    select_device(config.lstm.device)
     notify=progress
     started=time.monotonic()
     def progress(message):
@@ -75,6 +77,7 @@ def run(tables,config,output,progress=lambda stage:None):
                  'data_sha256':hashlib.sha256(raw.to_json(orient='split',date_format='iso').encode()).hexdigest(),
                  'lightgbm_effective':lgbm_audit,'lightgbm_features':FINAL_FEATURES,
                  'lstm_features':selected,'lstm_epochs':lstm_result['trained_epochs'],
+                 'lstm_device':lstm_result['device'],'lstm_effective_microbatch':lstm_result['microbatch'],
                  'input_rows':len(raw),'prediction_rows':len(base)}}
     (output/'result.json').write_text(json.dumps(result,ensure_ascii=False,allow_nan=False),encoding='utf8')
     base.to_csv(output/'predictions.csv',index=False)
