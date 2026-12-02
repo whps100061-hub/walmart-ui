@@ -1,6 +1,7 @@
 # Walmart Streamlit 決策面板 V4.0
 
 決策者介面：https://walmart-ui-mmix3yxxbpvdvgg5qrktpc.streamlit.app/ （來源：本專案 main / streamlit_app.py）。
+已訓練結果公開展示：https://walmart-ui-h9iyjw99w8sehsgzul8cqe.streamlit.app/ （來源：本專案 main / public_app/streamlit_app.py）。
 
 唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。公開展示入口為 `public_app/streamlit_app.py`；完整匯入及訓練入口為 `streamlit_app.py`。兩者皆以 Python / Streamlit 撰寫，共用 forecasting 模組。主畫面 alpha 固定 0.1、0.2、0.3、0.4、0.5，尚未發布的水準不顯示其他水準的曲線。
 
