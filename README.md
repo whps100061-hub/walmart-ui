@@ -3,7 +3,7 @@
 決策者介面：https://walmart-ui-mmix3yxxbpvdvgg5qrktpc.streamlit.app/ （來源：本專案 main / streamlit_app.py）。
 已訓練結果公開展示：https://walmart-ui-h9iyjw99w8sehsgzul8cqe.streamlit.app/ （來源：本專案 main / public_app/streamlit_app.py）。
 
-唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。公開展示入口為 `public_app/streamlit_app.py`；完整匯入及訓練入口為 `streamlit_app.py`。兩者皆以 Python / Streamlit 撰寫，共用 forecasting 模組。主畫面 alpha 固定 0.1、0.2、0.3、0.4、0.5，尚未發布的水準不顯示其他水準的曲線。
+唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。完整匯入及訓練入口為 `streamlit_app.py`，現在預設直接展示正式五組 alpha 結果；側欄切到「自行匯入／訓練」即可使用多檔匯入、切分日與三模型參數、訓練及匯出。輕量公開展示入口仍為 `public_app/streamlit_app.py`。兩者皆以 Python / Streamlit 撰寫，共用 forecasting 模組。主畫面 alpha 固定 0.1、0.2、0.3、0.4、0.5，尚未備妥的自行訓練水準不顯示其他水準的曲線。
 
 GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（8502 埠）；側欄可選 LSTM auto／CUDA／CPU。4 GB 顯存支援小批次梯度累積，保留原 Batch size 的更新次數。安裝、驗證與換電腦展示方式見 [GPU 說明](docs/gpu.md)。
 
@@ -19,7 +19,7 @@ GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（85
 
 專案主入口已改為 Python + Streamlit。主畫面為固定 4 × 3 的互動帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。矩陣最小高度 720 px，各圖上方包含 MIS、共同樣本數與實際值／預測值／區間圖例，另提供放大閱讀。手機仍保留矩陣，建議使用桌面觀看 12 圖比較。
 
-不載入示範資料。尚未匯入結果時，12 格都保留等待資料提示；空分類或缺少模型也清楚標示，不補造曲線。
+正式展示使用 `public_app/data` 中實際訓練的五組結果，不載入示範資料。自行匯入模式尚未匯入結果時，12 格保留等待資料提示；空分類或缺少模型也清楚標示，不補造曲線。
 
 ## 啟動
 
@@ -34,7 +34,7 @@ Windows 請使用已安裝依賴的 Python 環境執行 `python run_ui.py`。公
 
 ## 操作
 
-1. 展開左側「資料與模型設定」。可直接匯入已有的預測 CSV 或包含 history/audit 的完整 result.json；CSV 不包含的歷史與參數不會被假設已知。
+1. 開啟完整介面即可查看五組正式結果；展示時調整主畫面 alpha、門市與部門。要使用自己的資料，先在左側「資料來源」選擇「自行匯入／訓練」，再匯入預測 CSV 或包含 history/audit 的完整 result.json；CSV 不包含的歷史與參數不會被假設已知。
 2. 若要訓練，在「多檔原始資料」同時選取 train、stores、features；test 可選填。支援 CSV、TSV、JSON、XLSX、XLS，30 檔／80 MB；Excel 可逐檔選工作表。
 3. 設定切分日期及模型參數，按「套用參數」，再按「開始三模型訓練」。更改表單不會自動重新訓練。舊結果保留原參數，介面提示目前圖表尚未套用新設定。
 4. 主畫面可選門市、部門、顯示起始週及週數；每列三模型共用 Y 刻度。陰影是 P10–P90，彩線是 P50，灰線是實績，菱形是節慶，虛直線為顯示的預測起點。

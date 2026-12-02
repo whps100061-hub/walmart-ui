@@ -65,6 +65,8 @@ class StreamlitTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'streamlit_app.py')).run(timeout=30)
         self.assertEqual(len(app.exception),0)
+        self.assertEqual(next(item for item in app.radio if item.label=='資料來源').value,'專題已訓練結果')
+        next(item for item in app.radio if item.label=='資料來源').set_value('自行匯入／訓練').run(timeout=30)
         app.session_state['bundle']=self.bundle
         app.run(timeout=30)
         self.assertEqual(len(app.exception),0)

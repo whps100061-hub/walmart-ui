@@ -15,6 +15,7 @@ from forecasting.data_io import read_table,to_table,role,load_result
 from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compare_runs,comparison_signature
 from forecasting.presentation import remember,available_results,select_result
 from forecasting.intervals import PUBLIC_ALPHAS
+from forecasting.prepared import levels as prepared_levels, load as load_prepared
 
 st.set_page_config(page_title='Walmart｜三模型決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
 st.markdown('''<style>
@@ -27,6 +28,10 @@ h1{font-size:1.55rem!important;padding-bottom:.1rem!important}
 
 @st.cache_resource
 def training_lock():return threading.Lock()
+
+
+@st.cache_resource(max_entries=1,show_spinner='載入已訓練預測結果…')
+def prepared_result(alpha):return load_prepared(alpha)
 
 
 def allowed_to_train():
@@ -43,7 +48,11 @@ st.title('Walmart 決策預測面板')
 st.caption('三模型 × 整體／XYZ · 可調名目預測區間 · 實線＝實績　彩線＝P50　◆＝節慶　虛直線＝預測起點')
 st.caption('每圖 MIS（美元，越低越好）依目前日期、門市與部門的三模型共同有效樣本逐筆平均；n 為樣本數，不含歷史展示線。請在相同 alpha 與樣本下比較。MIS 使用載入的區間端點，未還原修正前的區間。')
 st.sidebar.title('資料與模型設定')
-st.sidebar.caption('V4.0 · Python / Streamlit · 不載入示範資料')
+st.sidebar.caption('V4.0 · Python / Streamlit')
+source_mode=st.sidebar.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],
+    index=1 if st.session_state.get('bundle') or st.session_state.get('tables') else 0,
+    help='展示模式讀取五組正式預訓練結果；自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
+if source_mode=='專題已訓練結果':st.sidebar.caption('目前顯示正式五組結果；要使用匯入資料訓練，請切至「自行匯入／訓練」。')
 with st.sidebar.expander('匯入預測結果',expanded=False):
     result_file=st.file_uploader('三模型 CSV 或完整 result.json',type=['csv','tsv','json','xlsx','xls'],key='result_file')
     if st.button('載入結果',disabled=result_file is None,width='stretch'):
@@ -83,7 +92,7 @@ with st.sidebar.expander('多檔原始資料',expanded=False):
 config=parameter_form()
 authorized=allowed_to_train()
 tables=st.session_state.get('tables',[])
-base_bundle=st.session_state.get('bundle',{})
+base_bundle=st.session_state.get('bundle',{}) if source_mode=='自行匯入／訓練' else {}
 runs=st.session_state.setdefault('interval_runs',{})
 remember(runs,base_bundle)
 if base_bundle.get('predictions') and st.session_state.get('alpha_source_id')!=id(base_bundle):
@@ -95,14 +104,14 @@ alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),
                 help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
 config=replace(config,alpha=alpha)
 st.session_state.training_config=config
-options=available_results(runs,base_bundle)
+options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else prepared_levels()
 st.caption(f'選定水準：{1-alpha:.0%}｜P{alpha*50:g}–P{100-alpha*50:g}｜已備妥 alpha：'+
            ('、'.join(f'{a:g}' for a in sorted(options)) or '尚無結果'))
 with st.expander('準備即時演示所需的水準',expanded=False):
     levels=st.multiselect('預先訓練的 alpha',list(PUBLIC_ALPHAS),default=list(PUBLIC_ALPHAS))
     st.caption('這一步會依序訓練所選水準，可能耗時；完成後拖動主畫面 alpha 即可切圖，無須套用或重訓。已有各水準完整 JSON 也可依序從側欄載入。')
-    prepare_clicked=st.button('預先訓練所選水準',disabled=not tables or not authorized or not levels)
-train_clicked=st.sidebar.button('開始三模型訓練',type='primary',disabled=not tables or not authorized,width='stretch')
+    prepare_clicked=st.button('預先訓練所選水準',disabled=source_mode!='自行匯入／訓練' or not tables or not authorized or not levels)
+train_clicked=st.sidebar.button('開始三模型訓練',type='primary',disabled=source_mode!='自行匯入／訓練' or not tables or not authorized,width='stretch')
 if train_clicked or prepare_clicked:
     lock=training_lock()
     if not lock.acquire(blocking=False):st.warning('已有訓練任務執行中，請稍後再試。')
@@ -127,10 +136,13 @@ if train_clicked or prepare_clicked:
             st.error('訓練未完成：'+str(error))
         finally:lock.release()
 
-base_bundle=st.session_state.get('bundle',{})
+base_bundle=st.session_state.get('bundle',{}) if source_mode=='自行匯入／訓練' else {}
 remember(runs,base_bundle)
-options=available_results(runs,base_bundle)
+options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else {}
 bundle=select_result(options,alpha)
+if source_mode=='專題已訓練結果' and alpha in prepared_levels():
+    bundle=prepared_result(alpha)
+    base_bundle=bundle
 if base_bundle:
     st.session_state.alpha_source_id=id(base_bundle)
 if not bundle and base_bundle.get('predictions'):
@@ -175,7 +187,7 @@ with tabs[0]:
     if selected.empty:st.caption('此門市／部門尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
         labels='、'.join(sorted(selected.XYZ.unique()))
-        st.caption(f'來源：{st.session_state.get("source", "結果")}｜分類：{labels}｜同列三模型共用刻度；跨時序分位數加總僅為參考範圍，非校準後總需求區間。')
+        st.caption(f'來源：{"專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果")}｜分類：{labels}｜同列三模型共用刻度；跨時序分位數加總僅為參考範圍，非校準後總需求區間。')
         if store is not None and dept is not None and 'XYZ_Fallback' in selected and selected.XYZ_Fallback.any():
             st.caption('此部門為低均值時序，依原程式回填 X，並非通過 CV 門檻的穩定需求判定。')
     used=bundle.get('audit',{}).get('config')
@@ -186,8 +198,9 @@ with tabs[1]:
         exported=selected[selected.Date.isin(display_dates)]
         st.download_button('下載所選門市／部門預測 CSV',exported.to_csv(index=False).encode('utf-8-sig'),
                            f'forecast_store-{store or "all"}_dept-{dept or "all"}.csv','text/csv')
-        st.download_button('下載完整結果與參數 JSON',json.dumps(bundle,ensure_ascii=False,allow_nan=False),
-                           'walmart_result.json','application/json')
+        if not bundle.get('prepared'):
+            st.download_button('下載完整結果與參數 JSON',json.dumps(bundle,ensure_ascii=False,allow_nan=False),
+                               'walmart_result.json','application/json')
         st.dataframe(exported,hide_index=True,width='stretch')
     pending=bundle.get('pending_targets',[])
     if pending:st.info(f'已保留 {len(pending):,} 筆 test 待預測資料；圖表不包含這些資料的未來預測。')
@@ -206,7 +219,7 @@ with tabs[3]:
     else:
         st.dataframe(metrics,hide_index=True,width='stretch')
         st.download_button('下載目前覆蓋率 CSV',metrics.to_csv(index=False).encode('utf-8-sig'),'coverage.csv','text/csv')
-    st.caption('同一工作階段依序訓練不同 alpha（例如 0.20、0.10、0.05），下方保留比較。只比較資料指紋及其他參數相同的結果，使用各水準共同且有實績的樣本。完整 JSON 可分別下載保存，再依序載入以重建比較。')
+    st.caption('自行匯入模式可在同一工作階段依序訓練五組 alpha；只比較資料指紋及其他參數相同的結果，使用各水準共同且有實績的樣本。')
     candidates=[b for (s,a),b in st.session_state.get('interval_runs',{}).items() if s==signature]
     compared=compare_runs(candidates,store,dept,display_dates)
     if not compared.empty and compared.alpha.nunique()>1:
