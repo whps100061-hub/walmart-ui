@@ -41,6 +41,7 @@ def allowed_to_train():
 
 st.title('Walmart 決策預測面板')
 st.caption('三模型 × 整體／XYZ · 可調名目預測區間 · 實線＝實績　彩線＝P50　◆＝節慶　虛直線＝預測起點')
+st.caption('每圖 MIS（美元，越低越好）依目前日期、門市與部門的三模型共同有效樣本逐筆平均；n 為樣本數，不含歷史展示線。請在相同 alpha 與樣本下比較。MIS 使用載入的區間端點，未還原修正前的區間。')
 st.sidebar.title('資料與模型設定')
 st.sidebar.caption('V4.0 · Python / Streamlit · 不載入示範資料')
 with st.sidebar.expander('匯入預測結果',expanded=False):
@@ -199,6 +200,8 @@ with tabs[2]:
 with tabs[3]:
     st.caption('alpha 為雙尾總機率，名目預測區間水準＝1−alpha。覆蓋率以逐筆門市／部門／週的實績落在上下界內的比例計算，套用上方門市、部門與日期篩選；不是加總圖帶的覆蓋率。')
     metrics=coverage_table(exported)
+    st.latex(r'\mathrm{MIS}_{\alpha}=\frac{1}{n}\sum_{i=1}^{n}\left[(U_i-L_i)+\frac{2}{\alpha}\max(L_i-y_i,0)+\frac{2}{\alpha}\max(y_i-U_i,0)\right]')
+    st.caption('MIS 同時考慮區間寬度與落在區間外的懲罰。非有限值不納入共同樣本；交叉端點按輸入原值計分，筆數列於表中。')
     if metrics.empty:st.info('尚無可評估的實績與預測區間。')
     else:
         st.dataframe(metrics,hide_index=True,width='stretch')

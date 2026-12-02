@@ -1,2 +1,0 @@
-for(let s=1;s<=3;s++)for(let d=1;d<=3;d++)for(let w=0;w<24;w++){const xyz=['X','Y','Z'][d-1],date=new Date(Date.UTC(2012,4,18+w*7)).toISOString().slice(0,10),base=18000+s*2600+d*1800,actual=base+Math.sin(w*.65+s)*1800*d+(w===15?d*1900:0);let r={Store:s,Dept:d,Date:date,XYZ:xyz,IsHoliday:w===15?1:0,Weekly_Sales:actual};for(const [m,f] of [['HW',1.8],['LGBM',1],['LSTM',1.35]]){const p=actual+Math.cos(w*.8+d)*1300*f;r['P50_'+m]=p;r['P10_'+m]=p-2400*d;r['P90_'+m]=p+2400*d}rows.push(r)}
-options();render();

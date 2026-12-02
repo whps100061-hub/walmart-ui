@@ -1,8 +1,10 @@
 # Walmart Streamlit 決策面板 V4.0
 
-公開展示網址：https://walmart-forecast-dashboard.streamlit.app/ 。公開 repository 為 `whps100061-hub/walmart-ui-demo`，入口 `public_app/streamlit_app.py`；本 repository 保留完整訓練工具。主畫面 alpha 固定 0.1、0.2、0.3、0.4、0.5，尚未發布的水準不顯示其他水準的曲線。
+決策者介面：https://walmart-ui-mmix3yxxbpvdvgg5qrktpc.streamlit.app/ （來源：本專案 main / streamlit_app.py）。
 
-GPU 執行：獨立 `.venv-gpu` 配合 `start-gpu.ps1`（8502 埠）；側欄可選 LSTM auto／CUDA／CPU。4 GB 顯存支援小批次梯度累積，保留原 Batch size 的更新次數。安裝、驗證與換電腦展示方式見 [GPU 說明](docs/gpu.md)。
+唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。公開展示入口為 `public_app/streamlit_app.py`；完整匯入及訓練入口為 `streamlit_app.py`。兩者皆以 Python / Streamlit 撰寫，共用 forecasting 模組。主畫面 alpha 固定 0.1、0.2、0.3、0.4、0.5，尚未發布的水準不顯示其他水準的曲線。
+
+GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（8502 埠）；側欄可選 LSTM auto／CUDA／CPU。4 GB 顯存支援小批次梯度累積，保留原 Batch size 的更新次數。安裝、驗證與換電腦展示方式見 [GPU 說明](docs/gpu.md)。
 
 主畫面 alpha 滑桿可即時切換已備妥的區間圖及覆蓋率，無須按套用或重訓。可透過「準備即時演示所需的水準」一次訓練多個 alpha，或依序匯入各水準完整 JSON。未備妥水準明確留白；不以縮放舊區間冒充新模型。結果上傳上限調整為 200 MB，以容納完整歷史與稽核 JSON；原始資料仍限制整批 80 MB。
 
@@ -14,7 +16,7 @@ GPU 執行：獨立 `.venv-gpu` 配合 `start-gpu.ps1`（8502 埠）；側欄可
 
 2026-11-28：已套用使用者最終 Notebook 的三模型參數與雙層 512 單元 LSTM。參數對照、安裝、回歸測試、正式資料完整訓練及 UI 驗收請見 [完整測試步驟](docs/final-parameters-testing.md)。
 
-專案主入口已改為 Python + Streamlit。主畫面為固定 4 × 3 的互動帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。桌面版預設 480 px 圖表高度，另提供放大閱讀。手機仍保留矩陣，建議使用桌面觀看 12 圖比較。
+專案主入口已改為 Python + Streamlit。主畫面為固定 4 × 3 的互動帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。矩陣最小高度 720 px，各圖上方包含 MIS、共同樣本數與實際值／預測值／區間圖例，另提供放大閱讀。手機仍保留矩陣，建議使用桌面觀看 12 圖比較。
 
 不載入示範資料。尚未匯入結果時，12 格都保留等待資料提示；空分類或缺少模型也清楚標示，不補造曲線。
 
@@ -24,10 +26,10 @@ GPU 執行：獨立 `.venv-gpu` 配合 `start-gpu.ps1`（8502 埠）；側欄可
 
 ```powershell
 python -m pip install -r requirements.txt
-python -m streamlit run streamlit_app.py
+python run_ui.py
 ```
 
-Windows 已備妥 `start.ps1`，亦可直接執行 `.venv/Scripts/python.exe -m streamlit run streamlit_app.py`。本機網址 http://127.0.0.1:8501 。服務停止時該網址無法開啟。
+Windows 請使用已安裝依賴的 Python 環境執行 `python run_ui.py`。公開展示使用 `python run_ui.py --mode public`。本機預設網址 http://127.0.0.1:8501，服務須持續運作。
 
 ## 操作
 
@@ -58,7 +60,7 @@ Windows 已備妥 `start.ps1`，亦可直接執行 `.venv/Scripts/python.exe -m 
 
 模型和圖表不依賴 Streamlit，UI 可獨立修改。新的訓練路徑直接呼叫 Python 函式，不再動態 exec Notebook 儲存格。
 
-舊版 dist/、backend/server.py、backend/pipeline.py 及 JavaScript 測試保留相容與歷史比對；它們不是 V4 的介面入口。舊版說明在 docs/legacy-v3.md。GitHub Pages 仍是舊靜態網站，無法執行 Streamlit。
+舊版 JavaScript 前端、Node 啟動器與 JavaScript 測試已從目前版本移除；歷史版本可從 Git 提交查閱。backend 的 Python 流程保留供歷史回歸測試，不作為網站入口。
 
 ## 可調參數與原流程關係
 
@@ -82,11 +84,11 @@ HW 為固定起點多步；LightGBM／LSTM 為逐週已知歷史。XYZ 依全期
 
 ## Streamlit Community Cloud
 
-選擇 GitHub repository `whps100061-hub/walmart-ui`、branch `main`、入口 `streamlit_app.py`，Python 3.11。平台安裝根目錄 requirements.txt；不需要 GitHub Pages，也不使用 Dockerfile 啟動 Community Cloud。
+選擇 GitHub repository `whps100061-hub/walmart-ui`、branch `main`、公開展示入口 `public_app/streamlit_app.py`，Python 3.12。平台使用 public_app/requirements.txt；需要原始資料匯入及訓練時改選根目錄 streamlit_app.py 與 requirements.txt；不需要 GitHub Pages，也不使用 Dockerfile 啟動 Community Cloud。
 
 若要限制運算，在平台 Secrets 設定 `TRAINING_TOKEN = "你自行設定的密碼"`；本機可用環境變數或 .streamlit/secrets.toml（已排除 Git）。密碼只限制訓練按鈕；結果由各使用者自行匯入，不提供共用結果目錄瀏覽。
 
-雲端尚未實際部署；免費平台完整資料訓練的記憶體與耗時尚未驗證。Dockerfile 是自行架設的替代方案，啟動 Streamlit 8501，已更新但本機無 Docker 引擎可驗證映像。
+完整介面已部署至上方網址；免費平台完整資料訓練的記憶體與耗時尚未驗證。Dockerfile 是自行架設的替代方案，啟動 Streamlit 8501，已更新但本機無 Docker 引擎可驗證映像。
 
 ## 驗證
 
@@ -95,3 +97,15 @@ python tests/streamlit_test.py
 ```
 
 測試實際訓練三模型（隔離的小型測試資料），驗證非預設參數、12 張帶狀圖、篩選、結果匯入、空白啟動及參數變更後舊結果不被冒用。測試資料不載入正式 UI。GitHub Actions 已改為 Python/Streamlit 測試流程。
+
+
+## Python 維護與發布
+
+每圖 MIS 以三模型共同有效樣本逐筆計算，依門市、部門、日期與 alpha 更新。五組結果存於 public_app/data，公開展示切換不訓練。
+
+```bash
+python scripts/publish_prepared_levels.py --dry-run
+python scripts/publish_prepared_levels.py --push
+```
+
+發布工具只接受此專案的 main 分支；沒有跨 repository 複製流程。提交 UI 修改前請執行 Python 測試，推送到此專案。

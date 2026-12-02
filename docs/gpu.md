@@ -8,7 +8,7 @@ Streamlit 的運算發生在啟動 Python 的主機，不是在訪客瀏覽器�
 
 ```powershell
 cd C:\專題UI設計\walmart-ui
-.\start-gpu.ps1
+.\.venv-gpu\Scripts\python.exe run_ui.py --gpu --port 8502
 ```
 
 開啟 http://127.0.0.1:8502 。側欄應顯示 NVIDIA 裝置名稱與 CUDA 版 PyTorch。LSTM 運算裝置可選 auto、cuda、cpu；選 cuda 但環境不支援時，會在訓練開始前報錯，避免等到最後才發現未使用 GPU。

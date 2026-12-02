@@ -26,6 +26,34 @@ def frame_alpha(frame):
     return alpha
 
 
+def mis_table(frame):
+    """Original notebook interval score on common finite observation-level samples.
+
+    Preserve supplied endpoints, including crossings; never reconstruct raw outputs.
+    """
+    if frame.empty:return pd.DataFrame()
+    alpha=frame_alpha(frame)
+    endpoints={m:[columns(m,alpha)[0],columns(m,alpha)[2]] for m in ['HW','LGBM','LSTM']}
+    required=['Weekly_Sales']+[c for pair in endpoints.values() for c in pair]
+    common=np.zeros(len(frame),dtype=bool)
+    if set(required)<=set(frame):
+        common=np.isfinite(frame[required].to_numpy(dtype=float)).all(axis=1)
+    rows=[]
+    for group in ['整體','X','Y','Z']:
+        mask=np.ones(len(frame),dtype=bool) if group=='整體' else frame.XYZ.eq(group).to_numpy()
+        sub=frame.loc[mask & common]
+        for model,(lo,hi) in endpoints.items():
+            score=float('nan');crossings=0
+            if not sub.empty:
+                y=sub.Weekly_Sales.to_numpy(dtype=float)
+                lower=sub[lo].to_numpy(dtype=float);upper=sub[hi].to_numpy(dtype=float)
+                score=float(np.mean(upper-lower+(2/alpha)*(np.maximum(lower-y,0)+np.maximum(y-upper,0))))
+                crossings=int(np.sum(lower>upper))
+            rows.append({'分群':group,'模型':model,'MIS':score,'MIS共同樣本數':len(sub),
+                         'MIS未納入筆數':int(mask.sum())-len(sub),'交叉區間筆數':crossings})
+    return pd.DataFrame(rows)
+
+
 def coverage_table(frame):
     rows=[]
     if frame.empty:return pd.DataFrame()
@@ -43,7 +71,8 @@ def coverage_table(frame):
             rows.append({'分群':group,'模型':model,'alpha':alpha,'名目覆蓋率':1-alpha,
                          '實際覆蓋率':coverage,'覆蓋率差距':coverage-(1-alpha),
                          '平均區間寬度':float(np.mean(high-low)),'樣本數':len(valid)})
-    return pd.DataFrame(rows)
+    result=pd.DataFrame(rows)
+    return result.merge(mis_table(frame),on=['分群','模型'],how='left') if not result.empty else result
 
 
 def scope_catalog(predictions,history,tables):

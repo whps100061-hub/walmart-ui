@@ -1,5 +1,6 @@
 .git
 .venv
+.venv-gpu
 .runs
 .openai
 research

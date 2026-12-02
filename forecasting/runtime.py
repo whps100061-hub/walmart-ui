@@ -12,5 +12,5 @@ def select_device(request):
     if request not in ('auto','cpu','cuda'):raise ValueError('裝置必須是 auto、cpu 或 cuda。')
     available=torch.cuda.is_available()
     if request=='cuda' and not available:
-        raise ValueError('已指定 NVIDIA GPU，但此 Python 環境無可用 CUDA。請使用 start-gpu.ps1，並確認已安裝 CUDA 版 PyTorch 與 NVIDIA 驅動。')
+        raise ValueError('已指定 NVIDIA GPU，但此 Python 環境無可用 CUDA。請在 CUDA Python 環境執行 python run_ui.py --gpu，並確認已安裝 CUDA 版 PyTorch 與 NVIDIA 驅動。')
     return torch.device('cuda' if request!='cpu' and available else 'cpu')

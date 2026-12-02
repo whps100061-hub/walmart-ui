@@ -61,6 +61,10 @@ st.caption(f'alpha={alpha:g}｜名目覆蓋水準 {1-alpha:.0%}｜P{alpha*50:g}�
 st.plotly_chart(matrix(subset,past,start,weeks,history_weeks,height=480),width='stretch',theme=None,
                 config={'displaylogo':False,'scrollZoom':False},key='public_matrix')
 st.caption('灰線＝實績；彩線＝P50；陰影＝預測區間；◆＝節慶。整體／分類帶狀圖為逐序列分位數加總的參考範圍；覆蓋率使用逐筆門市／部門／週計算。')
+st.caption('每圖 MIS（美元，越低越好）按目前篩選範圍的三模型共同有效樣本逐筆計算，n 為樣本數；不含歷史展示線。請在相同 alpha 與樣本下比較模型。MIS 使用載入的區間端點，未還原修正前的區間。')
+with st.expander('MIS 如何判讀？'):
+    st.latex(r'\mathrm{MIS}_{\alpha}=\frac{1}{n}\sum_{i=1}^{n}\left[(U_i-L_i)+\frac{2}{\alpha}\max(L_i-y_i,0)+\frac{2}{\alpha}\max(y_i-U_i,0)\right]')
+    st.write('區間越寬，分數越高；實績落在區間外時另加懲罰。缺失或無限值不納入共同樣本，明細表列出未納入筆數。交叉端點沿用輸入值計分並列出筆數，這類端點不構成有效區間。')
 with st.expander('覆蓋率、資料匯出與模型設定'):
     st.dataframe(metrics,hide_index=True,width='stretch')
     st.download_button('下載目前查詢預測 CSV',selected.to_csv(index=False).encode('utf-8-sig'),

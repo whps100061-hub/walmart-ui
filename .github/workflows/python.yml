@@ -27,3 +27,5 @@ jobs:
       - run: python tests/alpha_presentation_test.py
       - run: python tests/gpu_runtime_test.py
       - run: python tests/public_app_test.py
+      - run: python tests/mis_test.py
+      - run: python tests/python_entry_test.py

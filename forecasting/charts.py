@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from forecasting.data_io import MODELS
-from forecasting.intervals import columns as interval_columns,frame_alpha,quantiles,label
+from forecasting.intervals import columns as interval_columns,frame_alpha,quantiles,mis_table
 
 GROUPS=['整體','X','Y','Z']
 COLORS={'HW':'#3977cb','LGBM':'#ce8a20','LSTM':'#169786'}
@@ -26,7 +26,10 @@ def weekly(frame,model):
 
 def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=560):
     fig=make_subplots(rows=4,cols=3,shared_yaxes='rows',horizontal_spacing=.045,
-        vertical_spacing=.065,column_titles=list(MODELS.values()))
+        vertical_spacing=.135,column_titles=list(MODELS.values()))
+    # Reserve space above each panel for its own score and legend.
+    for title in fig.layout.annotations:
+        title.update(yshift=51)
     frame=predictions.copy()
     alpha=frame_alpha(frame) if not frame.empty else .2
     lower,_,upper=quantiles(alpha)
@@ -34,6 +37,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         dates=sorted(frame.Date.unique());start=start or dates[0]
         target_dates=[d for d in dates if d>=start][:weeks]
         frame=frame[frame.Date.isin(target_dates)]
+    scores=mis_table(frame)
     for row,group in enumerate(GROUPS,1):
         axis_name='yaxis'+('' if row==1 else str((row-1)*3+1))
         domain=fig.layout[axis_name].domain
@@ -42,6 +46,20 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         for col,(model,label) in enumerate(MODELS.items(),1):
             sample=frame if group=='整體' or frame.empty else frame[frame.XYZ==group]
             axis=(row-1)*3+col;suffix='' if axis==1 else str(axis)
+            score=scores[(scores['分群']==group)&(scores['模型']==model)] if not scores.empty else scores
+            metric=score.iloc[0] if not score.empty else None
+            text=(f'MIS ${metric["MIS"]:,.2f} · n={int(metric["MIS共同樣本數"]):,}'
+                  if metric is not None and pd.notna(metric['MIS']) else 'MIS — 無法評估')
+            fig.add_annotation(x=0,y=1,yshift=23,xref=f'x{suffix} domain',yref=f'y{suffix} domain',
+                xanchor='left',yanchor='bottom',text=text,showarrow=False,
+                bgcolor='rgba(255,255,255,.90)',borderpad=2,font={'size':10,'color':'#24415d'},
+                hovertext='MIS 越低越好；按目前日期、門市、部門的三模型共同有效樣本逐筆平均。')
+            color=COLORS[model]
+            fig.add_annotation(x=0,y=1,yshift=3,xref=f'x{suffix} domain',yref=f'y{suffix} domain',
+                xanchor='left',yanchor='bottom',showarrow=False,font={'size':9},
+                text=(f'<span style="color:#334155">━ 實際值</span>　'
+                      f'<span style="color:{color}">● 預測 P50　┄ 區間 P{lower*100:g}–P{upper*100:g}</span>'),
+                hovertext=f'實線：實際值；圓點彩線：P50 預測；虛線上下界與陰影：{1-alpha:.0%} 名目預測區間。')
             if sample.empty or f'P50_{model}' not in sample:
                 # Plotly drops unused axes; an all-null trace keeps the empty panel visible.
                 fig.add_trace(go.Scatter(x=[None],y=[None],showlegend=False,hoverinfo='skip'),row=row,col=col)
@@ -54,11 +72,12 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
             common={'row':row,'col':col}
             for q in [lower,upper]:
                 qname=f'P{q*100:g}'
-                fig.add_trace(go.Scatter(x=data.Date,y=data[f'{qname}_{model}'],mode='lines',line={'width':0},
+                bound='下界' if q==lower else '上界'
+                fig.add_trace(go.Scatter(x=data.Date,y=data[f'{qname}_{model}'],mode='lines',line={'width':.7,'dash':'dot','color':color},
                     fill='tonexty' if q==upper else None,fillcolor={'HW':'rgba(57,119,203,.20)','LGBM':'rgba(206,138,32,.20)','LSTM':'rgba(22,151,134,.20)'}[model],
-                    name=f'{label} {qname}',showlegend=False,hovertemplate=f'%{{x}}<br>{qname} %{{y:,.2f}}<extra></extra>'),**common)
+                    name=f'{label} 區間{bound} {qname}',showlegend=False,hovertemplate=f'%{{x}}<br>區間{bound} {qname} $%{{y:,.2f}}<extra></extra>'),**common)
             fig.add_trace(go.Scatter(x=data.Date,y=data[f'P50_{model}'],mode='lines+markers',line={'color':color,'width':1.6},marker={'size':3},
-                name=label+' P50',showlegend=False,hovertemplate='%{x}<br>P50 %{y:,.2f}<extra></extra>'),**common)
+                name=label+' 預測值 P50',showlegend=False,hovertemplate='%{x}<br>預測值 P50 $%{y:,.2f}<extra></extra>'),**common)
             actual=data[['Date','Weekly_Sales']]
             if history is not None and not history.empty:
                 past=history[(history.Date<start)&(history.XYZ.eq(group) if group!='整體' else True)]
@@ -66,12 +85,12 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
                     past=past.groupby('Date').Weekly_Sales.agg(lambda x:x.sum() if x.notna().all() else float('nan')).tail(history_weeks).reset_index()
                     actual=pd.concat([past,actual])
             fig.add_trace(go.Scatter(x=actual.Date,y=actual.Weekly_Sales,mode='lines',connectgaps=False,line={'color':'#334155','width':1.3},name='實績',showlegend=False,
-                hovertemplate='%{x}<br>實績 %{y:,.2f}<extra></extra>'),**common)
+                hovertemplate='%{x}<br>實際值 $%{y:,.2f}<extra></extra>'),**common)
             holidays=data[data.IsHoliday.astype(bool)]
             fig.add_trace(go.Scatter(x=holidays.Date,y=holidays[f'P50_{model}'],mode='markers',marker={'color':'#d5486a','size':5,'symbol':'diamond'},name='節慶',showlegend=False,
                 hovertemplate='%{x}<br>節慶週 P50 %{y:,.2f}<extra></extra>'),**common)
             fig.add_vline(x=data.Date.iloc[0],line_dash='dot',line_color='#90a3b8',line_width=1,**common)
-    fig.update_layout(height=height,margin={'l':65,'r':16,'t':38,'b':20},paper_bgcolor='white',plot_bgcolor='#f7f9fc',
+    fig.update_layout(height=max(height,720),margin={'l':65,'r':16,'t':88,'b':20},paper_bgcolor='white',plot_bgcolor='#f7f9fc',
         hovermode='x unified',font={'family':'Arial, sans-serif','size':10},uirevision='matrix')
     fig.update_xaxes(type='date',tickformat='%m/%d',nticks=4,showgrid=False,tickfont={'size':9})
     fig.update_yaxes(nticks=3,tickformat='~s',gridcolor='#e4eaf2',zeroline=False,tickfont={'size':9})
