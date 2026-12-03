@@ -31,7 +31,7 @@ def training_lock():return threading.Lock()
 
 
 @st.cache_resource(max_entries=1,show_spinner='載入已訓練預測結果…')
-def prepared_result(alpha):return load_prepared(alpha)
+def prepared_result(alpha,history_revision):return load_prepared(alpha)
 
 
 def allowed_to_train():
@@ -141,7 +141,7 @@ remember(runs,base_bundle)
 options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else {}
 bundle=select_result(options,alpha)
 if source_mode=='專題已訓練結果' and alpha in prepared_levels():
-    bundle=prepared_result(alpha)
+    bundle=prepared_result(alpha,'full-training-history-91')
     base_bundle=bundle
 if base_bundle:
     st.session_state.alpha_source_id=id(base_bundle)
