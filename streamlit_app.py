@@ -9,7 +9,7 @@ import uuid
 from dataclasses import replace
 import pandas as pd
 import streamlit as st
-from forecasting.charts import matrix,filter_scope
+from forecasting.charts import matrix,filter_scope,training_history
 from forecasting.controls import parameter_form
 from forecasting.data_io import read_table,to_table,role,load_result
 from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compare_runs,comparison_signature
@@ -166,9 +166,13 @@ past=filter_scope(history,store,dept)
 dates=sorted(selected.Date.unique()) if not selected.empty else ['尚無資料']
 if st.session_state.get('display_start') not in dates:st.session_state.display_start=dates[0]
 start=filters[2].selectbox('顯示起始週',dates,key='display_start')
-weeks=filters[3].selectbox('預測週數',[4,8,13,26,52],index=2)
-history_weeks=filters[4].selectbox('歷史週數',[4,8,12,26,52],index=2)
+weeks=filters[3].selectbox('測試期顯示週數',[4,8,13,26,52],index=4 if bundle.get('prepared') else 2)
+history_weeks=filters[4].selectbox('訓練歷史週數',[4,8,12,26,52,91],index=5 if bundle.get('prepared') else 2)
 density=filters[5].selectbox('圖表密度',['總覽 12 圖','放大閱讀'])
+cutoff=bundle.get('audit',{}).get('config',{}).get('cutoff') or (predictions.Date.min() if not predictions.empty else config.cutoff)
+training_past=training_history(past,cutoff)
+if bundle.get('prepared'):
+    st.caption(f'原專題切分：{cutoff} 前為訓練集（{training_history(history,cutoff).Date.nunique()} 週）；後續測試集 {predictions.Date.nunique()} 週。虛線標出測試期起點。')
 display_dates=[d for d in dates if d>=start][:weeks]
 exported=selected[selected.Date.isin(display_dates)] if not selected.empty else selected
 if catalog.empty:st.info('請先確認原始資料或載入預測結果，門市／部門選單才會有可查詢編號。')
@@ -181,7 +185,7 @@ if not selected.empty:
         st.caption('目前範圍實際覆蓋率｜'+'　'.join(f'{row["模型"]}：{row["實際覆蓋率"]:.1%}' for _,row in summary.iterrows()))
 tabs=st.tabs(['12 圖總覽','資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較'])
 with tabs[0]:
-    st.plotly_chart(matrix(selected,past,start if start!='尚無資料' else None,weeks,history_weeks,
+    st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,weeks,history_weeks,
                            480 if density=='總覽 12 圖' else 900),width='stretch',theme=None,
                     config={'displaylogo':False,'scrollZoom':False},key='forecast_matrix')
     if selected.empty:st.caption('此門市／部門尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')

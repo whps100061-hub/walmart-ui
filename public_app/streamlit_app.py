@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 import streamlit as st
-from forecasting.charts import matrix,filter_scope
+from forecasting.charts import matrix,filter_scope,training_history
 from forecasting.intervals import coverage_table,PUBLIC_ALPHAS
 
 ROOT=Path(__file__).parent/'data'
@@ -49,8 +49,11 @@ dates=sorted(subset.Date.unique())
 if not dates:st.info('此範圍無共同預測結果。');st.stop()
 if st.session_state.get('public_start') not in dates:st.session_state.public_start=dates[0]
 start=filters[2].selectbox('起始週',dates,key='public_start')
-weeks=filters[3].selectbox('顯示週數',[4,8,13,26,52],index=2)
-history_weeks=filters[4].selectbox('歷史週數',[4,8,12,26,52],index=2)
+weeks=filters[3].selectbox('測試期顯示週數',[4,8,13,26,52],index=4)
+history_weeks=filters[4].selectbox('訓練歷史週數',[4,8,12,26,52,91],index=5)
+cutoff=entry['audit']['config']['cutoff']
+past=training_history(past,cutoff)
+st.caption(f'原專題切分：{cutoff} 前為訓練集（{training_history(history(),cutoff).Date.nunique()} 週）；後續測試集 {data.Date.nunique()} 週。虛線標出測試期起點。')
 selected_dates=[d for d in dates if d>=start][:weeks]
 selected=subset[subset.Date.isin(selected_dates)]
 metrics=coverage_table(selected)

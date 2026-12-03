@@ -15,6 +15,12 @@ def filter_scope(frame,store=None,dept=None):
                      (frame.Dept.eq(dept) if dept is not None else True)].copy() if store is not None or dept is not None else frame.copy()
 
 
+def training_history(frame,cutoff):
+    """Show actuals from the fit period, excluding held-out test weeks."""
+    if frame.empty:return frame
+    return frame[pd.to_datetime(frame.Date)<pd.Timestamp(cutoff)].copy()
+
+
 def weekly(frame,model):
     columns=interval_columns(model,frame_alpha(frame))
     groups=frame.groupby('Date',sort=True)
