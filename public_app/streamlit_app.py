@@ -64,7 +64,7 @@ selected=subset[subset.Date.isin(selected_dates)]
 metrics=coverage_table(selected)
 coverage_strip(st,alpha,metrics)
 st.caption('目前分群：'+'、'.join(sorted(subset.XYZ.unique()))+'。下方依列比較整體與分群，依欄比較三種模型。')
-st.plotly_chart(matrix(subset,past,start,weeks,history_weeks,height=480),width='stretch',theme=None,
+st.plotly_chart(matrix(subset,past,start,weeks,history_weeks,height=560),width='stretch',theme=None,
                 config={'displaylogo':False,'scrollZoom':False},key='public_matrix')
 st.caption('灰線＝實績；彩線＝P50；陰影＝預測區間；◆＝節慶。整體／分類帶狀圖為逐序列分位數加總的參考範圍；覆蓋率使用逐筆門市／部門／週計算。')
 st.caption('每圖 MIS（美元，越低越好）按目前篩選範圍的三模型共同有效樣本逐筆計算，n 為樣本數；不含歷史展示線。請在相同 alpha 與樣本下比較模型。MIS 使用載入的區間端點，未還原修正前的區間。')

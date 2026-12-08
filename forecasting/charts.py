@@ -104,7 +104,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
             fig.add_trace(go.Scatter(x=holidays.Date,y=holidays[f'P50_{model}'],mode='markers',marker={'color':HOLIDAY,'size':5,'symbol':'diamond'},name='節慶',showlegend=False,
                 hovertemplate='%{x}<br>節慶週 P50 %{y:,.2f}<extra></extra>'),**common)
             fig.add_vline(x=data.Date.iloc[0],line_dash='dot',line_color='#7891A3',line_width=1,**common)
-    fig.update_layout(height=max(height,660),margin={'l':68,'r':12,'t':72,'b':14},paper_bgcolor=PAPER,plot_bgcolor=PAPER,
+    fig.update_layout(height=max(height,560),margin={'l':68,'r':12,'t':66,'b':10},paper_bgcolor=PAPER,plot_bgcolor=PAPER,
         hovermode='x unified',font={'family':'Noto Sans TC, Microsoft JhengHei, sans-serif','size':10,'color':INK},
         hoverlabel={'bgcolor':PAPER,'font_size':11,'font_color':INK},uirevision='matrix')
     fig.update_xaxes(type='date',tickformat='%y/%m',nticks=3,showgrid=False,tickfont={'size':9,'color':MUTED})

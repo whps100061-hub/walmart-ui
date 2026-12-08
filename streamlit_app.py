@@ -179,7 +179,7 @@ if not selected.empty:
 tabs=st.tabs(['12 圖總覽','資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較'])
 with tabs[0]:
     st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,weeks,history_weeks,
-                           480 if density=='總覽 12 圖' else 900),width='stretch',theme=None,
+                           560 if density=='總覽 12 圖' else 900),width='stretch',theme=None,
                     config={'displaylogo':False,'scrollZoom':False},key='forecast_matrix')
     if selected.empty:st.caption('此門市／部門尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
