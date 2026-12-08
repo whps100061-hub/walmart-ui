@@ -16,14 +16,10 @@ from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compa
 from forecasting.presentation import remember,available_results,select_result
 from forecasting.intervals import PUBLIC_ALPHAS
 from forecasting.prepared import levels as prepared_levels, load as load_prepared
+from forecasting.theme import apply_theme,heading,coverage_strip
 
 st.set_page_config(page_title='Walmart｜三模型決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
-st.markdown('''<style>
-.block-container{padding-top:3.5rem;padding-bottom:.5rem;max-width:1900px}
-h1{font-size:1.55rem!important;padding-bottom:.1rem!important}
-[data-testid="stVerticalBlock"]{gap:.45rem}
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.7rem}
-</style>''',unsafe_allow_html=True)
+apply_theme(st)
 
 
 @st.cache_resource
@@ -44,9 +40,6 @@ def allowed_to_train():
     return hmac.compare_digest(secret,password)
 
 
-st.title('Walmart 決策預測面板')
-st.caption('三模型 × 整體／XYZ · 可調名目預測區間 · 實線＝實績　彩線＝P50　◆＝節慶　虛直線＝預測起點')
-st.caption('每圖 MIS（美元，越低越好）依目前日期、門市與部門的三模型共同有效樣本逐筆平均；n 為樣本數，不含歷史展示線。請在相同 alpha 與樣本下比較。MIS 使用載入的區間端點，未還原修正前的區間。')
 st.sidebar.title('資料與模型設定')
 st.sidebar.caption('V4.0 · Python / Streamlit')
 source_mode=st.sidebar.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],
@@ -100,13 +93,16 @@ if base_bundle.get('predictions') and st.session_state.get('alpha_source_id')!=i
     st.session_state.alpha_source_id=id(base_bundle)
 if 'main_alpha' not in st.session_state:st.session_state.main_alpha=config.alpha
 if st.session_state.main_alpha not in PUBLIC_ALPHAS:st.session_state.main_alpha=.2
-alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),key='main_alpha',
-                help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
+options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else prepared_levels()
+intro,level_control=st.columns([2.8,1.2],vertical_alignment='bottom')
+with intro:
+    heading(st,'Walmart 決策預測面板','比較整體與 X／Y／Z 分群的三模型預測區間，依門市與部門查詢。')
+with level_control:
+    alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),key='main_alpha',
+                    help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
+    st.caption('可用 alpha：'+('、'.join(f'{a:g}' for a in sorted(options)) or '尚無結果'))
 config=replace(config,alpha=alpha)
 st.session_state.training_config=config
-options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else prepared_levels()
-st.caption(f'選定水準：{1-alpha:.0%}｜P{alpha*50:g}–P{100-alpha*50:g}｜已備妥 alpha：'+
-           ('、'.join(f'{a:g}' for a in sorted(options)) or '尚無結果'))
 with st.expander('準備即時演示所需的水準',expanded=False):
     levels=st.multiselect('預先訓練的 alpha',list(PUBLIC_ALPHAS),default=list(PUBLIC_ALPHAS))
     st.caption('這一步會依序訓練所選水準，可能耗時；完成後拖動主畫面 alpha 即可切圖，無須套用或重訓。已有各水準完整 JSON 也可依序從側欄載入。')
@@ -172,17 +168,14 @@ density=filters[5].selectbox('圖表密度',['總覽 12 圖','放大閱讀'])
 cutoff=bundle.get('audit',{}).get('config',{}).get('cutoff') or (predictions.Date.min() if not predictions.empty else config.cutoff)
 training_past=training_history(past,cutoff)
 if bundle.get('prepared'):
-    st.caption(f'原專題切分：{cutoff} 前為訓練集（{training_history(history,cutoff).Date.nunique()} 週）；後續測試集 {predictions.Date.nunique()} 週。虛線標出測試期起點。')
+    st.caption(f'訓練期 {training_history(history,cutoff).Date.nunique()} 週｜測試期 {predictions.Date.nunique()} 週｜切分日 {cutoff}；圖中虛線為測試起點。')
 display_dates=[d for d in dates if d>=start][:weeks]
 exported=selected[selected.Date.isin(display_dates)] if not selected.empty else selected
 if catalog.empty:st.info('請先確認原始資料或載入預測結果，門市／部門選單才會有可查詢編號。')
 if not selected.empty:
     result_alpha=frame_alpha(selected)
-    st.caption(f'目前結果 alpha={result_alpha:g}｜名目覆蓋率 {1-result_alpha:.0%}｜P{result_alpha*50:g}–P{100-result_alpha*50:g}；切換已備妥水準不會重訓。')
     summary=coverage_table(exported)
-    summary=summary[summary['分群'].eq('整體')] if not summary.empty else summary
-    if not summary.empty:
-        st.caption('目前範圍實際覆蓋率｜'+'　'.join(f'{row["模型"]}：{row["實際覆蓋率"]:.1%}' for _,row in summary.iterrows()))
+    coverage_strip(st,result_alpha,summary)
 tabs=st.tabs(['12 圖總覽','資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較'])
 with tabs[0]:
     st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,weeks,history_weeks,
@@ -192,10 +185,11 @@ with tabs[0]:
     else:
         labels='、'.join(sorted(selected.XYZ.unique()))
         st.caption(f'來源：{"專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果")}｜分類：{labels}｜同列三模型共用刻度；跨時序分位數加總僅為參考範圍，非校準後總需求區間。')
+        st.caption('每圖 MIS 使用該範圍三模型共同有效的逐筆樣本；同一 alpha 下越低越好。實線＝實績，彩線＝P50，陰影＝區間，◆＝節慶。')
         if store is not None and dept is not None and 'XYZ_Fallback' in selected and selected.XYZ_Fallback.any():
             st.caption('此部門為低均值時序，依原程式回填 X，並非通過 CV 門檻的穩定需求判定。')
     used=bundle.get('audit',{}).get('config')
-    if used and json.dumps(used,sort_keys=True)!=json.dumps(config.to_dict(),sort_keys=True):st.caption('目前圖表使用上次訓練參數；新設定須按「開始三模型訓練」才會更新結果。')
+    if used and not bundle.get('prepared') and json.dumps(used,sort_keys=True)!=json.dumps(config.to_dict(),sort_keys=True):st.caption('目前圖表使用上次訓練參數；新設定須按「開始三模型訓練」才會更新結果。')
 with tabs[1]:
     if not selected.empty:
         display_dates=[d for d in dates if d>=start][:weeks]

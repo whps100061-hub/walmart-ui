@@ -7,10 +7,11 @@ import pandas as pd
 import streamlit as st
 from forecasting.charts import matrix,filter_scope,training_history
 from forecasting.intervals import coverage_table,PUBLIC_ALPHAS
+from forecasting.theme import apply_theme,heading,coverage_strip
 
 ROOT=Path(__file__).parent/'data'
 st.set_page_config(page_title='Walmart｜公開預測展示',page_icon='📊',layout='wide')
-st.markdown('<style>.block-container{padding-top:2.6rem;padding-bottom:.5rem;max-width:1900px}h1{font-size:1.65rem!important}[data-testid="stVerticalBlock"]{gap:.45rem}</style>',unsafe_allow_html=True)
+apply_theme(st)
 
 
 @st.cache_data
@@ -25,14 +26,17 @@ def predictions(filename):return pd.read_parquet(ROOT/filename)
 def history():return pd.read_parquet(ROOT/'history.parquet')
 
 
-st.title('Walmart 三模型預測｜公開展示')
-st.caption('已訓練結果 · STL＋HW／LightGBM／LSTM · 整體與 XYZ 分類 · 調整即時查詢，無須等待訓練')
 try:metadata=manifest()
 except FileNotFoundError:
     st.error('尚未發布訓練結果。');st.stop()
 levels=metadata['levels'];alphas=[item['alpha'] for item in levels]
 if st.session_state.get('public_alpha') not in PUBLIC_ALPHAS:st.session_state.public_alpha=.2
-alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),key='public_alpha')
+intro,level_control=st.columns([2.8,1.2],vertical_alignment='bottom')
+with intro:
+    heading(st,'Walmart 需求預測','比較三種模型在整體與 X／Y／Z 分群的區間預測。')
+with level_control:
+    alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),key='public_alpha',
+                           help='雙尾總機率；調整後直接顯示對應的已訓練結果。')
 if alpha not in alphas:
     st.info(f'alpha={alpha:g} 的正式模型結果尚未發布。已備妥：'+ '、'.join(f'{a:g}' for a in alphas))
     st.stop()
@@ -54,14 +58,12 @@ weeks=filters[3].selectbox('測試期顯示週數',[4,8,13,26,52],index=4)
 history_weeks=filters[4].selectbox('訓練歷史週數',[4,8,12,26,52,91],index=5)
 cutoff=entry['audit']['config']['cutoff']
 past=training_history(past,cutoff)
-st.caption(f'原專題切分：{cutoff} 前為訓練集（{training_history(history(),cutoff).Date.nunique()} 週）；後續測試集 {data.Date.nunique()} 週。虛線標出測試期起點。')
+st.caption(f'訓練期 {training_history(history(),cutoff).Date.nunique()} 週｜測試期 {data.Date.nunique()} 週｜切分日 {cutoff}；圖中虛線為測試起點。')
 selected_dates=[d for d in dates if d>=start][:weeks]
 selected=subset[subset.Date.isin(selected_dates)]
 metrics=coverage_table(selected)
-overall=metrics[metrics['分群'].eq('整體')]
-st.caption(f'alpha={alpha:g}｜名目覆蓋水準 {1-alpha:.0%}｜P{alpha*50:g}–P{100-alpha*50:g}｜XYZ：'+
-           '、'.join(sorted(subset.XYZ.unique()))+'｜實際覆蓋率 '+
-           '　'.join(f'{row["模型"]} {row["實際覆蓋率"]:.1%}' for _,row in overall.iterrows()))
+coverage_strip(st,alpha,metrics)
+st.caption('目前分群：'+'、'.join(sorted(subset.XYZ.unique()))+'。下方依列比較整體與分群，依欄比較三種模型。')
 st.plotly_chart(matrix(subset,past,start,weeks,history_weeks,height=480),width='stretch',theme=None,
                 config={'displaylogo':False,'scrollZoom':False},key='public_matrix')
 st.caption('灰線＝實績；彩線＝P50；陰影＝預測區間；◆＝節慶。整體／分類帶狀圖為逐序列分位數加總的參考範圍；覆蓋率使用逐筆門市／部門／週計算。')
