@@ -31,7 +31,8 @@ try:metadata=manifest()
 except FileNotFoundError:
     st.error('尚未發布訓練結果。');st.stop()
 levels=metadata['levels'];alphas=[item['alpha'] for item in levels]
-alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),value=.2,key='public_alpha')
+if st.session_state.get('public_alpha') not in PUBLIC_ALPHAS:st.session_state.public_alpha=.2
+alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),key='public_alpha')
 if alpha not in alphas:
     st.info(f'alpha={alpha:g} 的正式模型結果尚未發布。已備妥：'+ '、'.join(f'{a:g}' for a in alphas))
     st.stop()

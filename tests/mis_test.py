@@ -20,7 +20,7 @@ def fixture(alpha=.2):
 
 class MISTests(unittest.TestCase):
     def test_formula_all_levels(self):
-        for alpha in [.1,.2,.3,.4,.5]:
+        for alpha in [.1,.2,.3,.4]:
             table=mis_table(fixture(alpha))
             self.assertEqual(len(table),12)
             self.assertAlmostEqual(table.iloc[0].MIS,10+2/alpha)
@@ -45,7 +45,7 @@ class MISTests(unittest.TestCase):
         badges=[a for a in fig.layout.annotations if a.text.startswith('MIS')]
         self.assertTrue(all(a.y==1 and a.yshift>0 and a.yanchor=='bottom' for a in badges))
         self.assertEqual(sum('━ 實際值' in a.text for a in fig.layout.annotations),12)
-        for alpha in [.1,.2,.3,.4,.5]:
+        for alpha in [.1,.2,.3,.4]:
             chart=matrix(fixture(alpha))
             legends=[a.text for a in chart.layout.annotations if '━ 實際值' in a.text]
             self.assertTrue(all(f'區間 P{alpha*50:g}–P{100-alpha*50:g}' in s for s in legends))

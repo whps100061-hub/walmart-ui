@@ -38,14 +38,14 @@ ns = dict(final_df=f, hw_results={(1, 1): dict(dates=dates[26:], P10_HW=np.arang
     CONV_SETTINGS={p: dict(n_estimators=2, stopping_rounds=0, min_delta=.5) for p in ['P10', 'P50', 'P90']}, lgbm_models={'P50': med})
 with tempfile.TemporaryDirectory(dir=root / '.runs') as tmp:
     with contextlib.redirect_stdout(io.StringIO()):
-        paths = m.export_alpha_levels(ns, Path(tmp)/'out', alphas=(.1, .3, .4, .5))
-    assert len(paths) == 5
-    for a in [.1, .3, .4, .5]:
+        paths = m.export_alpha_levels(ns, Path(tmp)/'out', alphas=(.1, .3, .4))
+    assert len(paths) == 4
+    for a in [.1, .3, .4]:
         pred = pd.read_csv(paths[str(a)])
         assert len(pred) == 4 and pred.filter(regex='^P').notna().all().all()
         assert np.allclose(pred.IntervalAlpha, a)
         assert np.allclose(pred.P50_LGBM, med.predict(xt), atol=.005)
         expected = 36 + (-2 / 1.2815515655446004) * (-__import__('scipy').stats.norm.ppf(a/2))
         assert abs(pred.iloc[0][f'P{a*50:g}_HW'] - expected) <= .005
-    assert len(pd.read_csv(Path(tmp)/'out/coverage_all_alphas.csv')) == 60
-print('PASS: four new alphas; real LightGBM + 20-epoch LSTM; five CSVs; 60 metric rows')
+    assert len(pd.read_csv(Path(tmp)/'out/coverage_all_alphas.csv')) == 48
+print('PASS: three new alphas; real LightGBM + 20-epoch LSTM; four CSVs; 48 metric rows')

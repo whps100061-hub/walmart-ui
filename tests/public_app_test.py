@@ -16,7 +16,7 @@ class PublicAppTests(unittest.TestCase):
         next(x for x in app.selectbox if x.label=='門市').select(1).run(timeout=60)
         next(x for x in app.selectbox if x.label=='部門').select(1).run(timeout=60)
         alpha=next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）')
-        self.assertEqual(list(alpha.options),['0.1','0.2','0.3','0.4','0.5'])
+        self.assertEqual(list(alpha.options),['0.1','0.2','0.3','0.4'])
         alpha.set_value(.3).run(timeout=60)
         self.assertEqual(len(app.exception),0)
         if any('尚未發布' in x.value for x in app.info):

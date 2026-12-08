@@ -50,7 +50,7 @@ LightGBM 沿用執行階段的 LGBM_BASE / CONV_SETTINGS（原檔樹數 261/617/
 HW 換算常態區間；LightGBM 重訓上下分位數、共用原中位數；LSTM 每個 alpha 重訓。
 這是原流程的 rolling one-step 測試集預測，不是額外往未來新增日期的多步預測。
 
-Alpha 0.1/0.2/0.3/0.4/0.5 對應名目覆蓋率 90%/80%/70%/60%/50%。
+Alpha 0.1/0.2/0.3/0.4 對應名目覆蓋率 90%/80%/70%/60%。
 評估輸出含整體及 XYZ 的實際覆蓋率、平均寬度、MIS、有效樣本數與缺失筆數。
 各模型原始分位數另存；UI 匯出沿用原檔以中位數修正上下界交叉的做法。
 '''
@@ -60,11 +60,11 @@ Alpha 0.1/0.2/0.3/0.4/0.5 對應名目覆蓋率 90%/80%/70%/60%/50%。
         {'cell_type': 'code', 'metadata': {}, 'execution_count': None, 'outputs': [], 'source': [
             "# 建議先掛載 Drive，再指定未使用過的輸出目錄，以免 Colab 中斷後遺失檔案。\n",
             "ALPHA_OUTPUT = '/content/alpha_results_v1'\n",
-            "alpha_result_paths = export_alpha_levels(globals(), ALPHA_OUTPUT, alphas=(0.1, 0.3, 0.4, 0.5))\n",
+            "alpha_result_paths = export_alpha_levels(globals(), ALPHA_OUTPUT, alphas=(0.1, 0.3, 0.4))\n",
         ]},
     ]
     payload = {'cells': cells, 'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}}, 'nbformat': 4, 'nbformat_minor': 5}
-    (OUT / '原流程後執行_五種Alpha擴充.ipynb').write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
+    (OUT / '原流程後執行_四種Alpha擴充.ipynb').write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
 if __name__ == '__main__':

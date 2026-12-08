@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import json
 
-PUBLIC_ALPHAS=(.1,.2,.3,.4,.5)
+PUBLIC_ALPHAS=(.1,.2,.3,.4)
 
 
 def quantiles(alpha=.2):

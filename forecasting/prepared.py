@@ -1,4 +1,4 @@
-"""Load the five published backtest levels for the full decision interface."""
+"""Load the four published backtest levels for the full decision interface."""
 import json
 from pathlib import Path
 import pandas as pd

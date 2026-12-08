@@ -223,7 +223,7 @@ def recover_alpha02_frame(ns):
     return result.sort_values(keys).reset_index(drop=True)
 
 
-def export_alpha_levels(ns, output_dir, alphas=(.1, .3, .4, .5)):
+def export_alpha_levels(ns, output_dir, alphas=(.1, .3, .4)):
     import json
     from pathlib import Path
     import lightgbm as lgb
@@ -236,8 +236,8 @@ def export_alpha_levels(ns, output_dir, alphas=(.1, .3, .4, .5)):
     missing = [key for key in needed if key not in ns]
     if missing:
         raise ValueError(f'請在原 Notebook 完成三模型後執行，缺少：{missing}')
-    if any(a not in (.1, .3, .4, .5) for a in alphas) or len(set(alphas)) != len(alphas):
-        raise ValueError('新增 alpha 僅能為 0.1、0.3、0.4、0.5，且不可重複。')
+    if any(a not in (.1, .3, .4) for a in alphas) or len(set(alphas)) != len(alphas):
+        raise ValueError('新增 alpha 僅能為 0.1、0.3、0.4，且不可重複。')
     root = Path(output_dir)
     if root.exists() and any(root.iterdir()):
         raise ValueError('輸出目錄已有檔案，請換新目錄名稱；避免覆蓋既有結果。')

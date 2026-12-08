@@ -22,7 +22,7 @@ def export(paths,output):
         signature=current
         frame=validate_predictions(pd.DataFrame(bundle['predictions']))
         alpha=frame_alpha(frame)
-        if alpha not in PUBLIC_ALPHAS:raise ValueError('公開水準只允許 0.1、0.2、0.3、0.4、0.5。')
+        if alpha not in PUBLIC_ALPHAS:raise ValueError('公開水準只允許 0.1、0.2、0.3、0.4。')
         if any(item['alpha']==alpha for item in manifest['levels']):raise ValueError('alpha 重複。')
         name=f'alpha-{alpha:g}.parquet'
         frame.to_parquet(output/name,index=False,compression='zstd')

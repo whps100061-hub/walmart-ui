@@ -25,10 +25,10 @@ class PresentationTests(unittest.TestCase):
             self.assertEqual(train.call_count,0)
             next(x for x in app.button if x.label=='預先訓練所選水準').click().run(timeout=30)
             self.assertEqual(len(app.exception),0)
-            self.assertEqual([call.args[1].alpha for call in train.call_args_list],[.1,.2,.3,.4,.5])
-            self.assertEqual(len(app.session_state['interval_runs']),5)
+            self.assertEqual([call.args[1].alpha for call in train.call_args_list],[.1,.2,.3,.4])
+            self.assertEqual(len(app.session_state['interval_runs']),4)
             next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.4).run(timeout=30)
-            self.assertEqual(train.call_count,5)
+            self.assertEqual(train.call_count,4)
 
     def test_exact_selection_and_source_isolation(self):
         runs={};a=result(.1);b=result(.2);other=result(.05,'other')

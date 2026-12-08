@@ -51,8 +51,8 @@ st.sidebar.title('資料與模型設定')
 st.sidebar.caption('V4.0 · Python / Streamlit')
 source_mode=st.sidebar.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],
     index=1 if st.session_state.get('bundle') or st.session_state.get('tables') else 0,
-    help='展示模式讀取五組正式預訓練結果；自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
-if source_mode=='專題已訓練結果':st.sidebar.caption('目前顯示正式五組結果；要使用匯入資料訓練，請切至「自行匯入／訓練」。')
+    help='展示模式讀取四組正式預訓練結果；自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
+if source_mode=='專題已訓練結果':st.sidebar.caption('目前顯示正式四組結果；要使用匯入資料訓練，請切至「自行匯入／訓練」。')
 with st.sidebar.expander('匯入預測結果',expanded=False):
     result_file=st.file_uploader('三模型 CSV 或完整 result.json',type=['csv','tsv','json','xlsx','xls'],key='result_file')
     if st.button('載入結果',disabled=result_file is None,width='stretch'):
@@ -223,7 +223,7 @@ with tabs[3]:
     else:
         st.dataframe(metrics,hide_index=True,width='stretch')
         st.download_button('下載目前覆蓋率 CSV',metrics.to_csv(index=False).encode('utf-8-sig'),'coverage.csv','text/csv')
-    st.caption('自行匯入模式可在同一工作階段依序訓練五組 alpha；只比較資料指紋及其他參數相同的結果，使用各水準共同且有實績的樣本。')
+    st.caption('自行匯入模式可在同一工作階段依序訓練四組 alpha；只比較資料指紋及其他參數相同的結果，使用各水準共同且有實績的樣本。')
     candidates=[b for (s,a),b in st.session_state.get('interval_runs',{}).items() if s==signature]
     compared=compare_runs(candidates,store,dept,display_dates)
     if not compared.empty and compared.alpha.nunique()>1:
