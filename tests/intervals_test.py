@@ -70,7 +70,7 @@ class IntervalTests(unittest.TestCase):
         for bundle in self.bundles:
             app.session_state['bundle']=bundle;app.run(timeout=30)
         self.assertEqual(len(app.exception),0)
-        self.assertEqual(len(app.get('plotly_chart')),2)
+        self.assertGreaterEqual(len(app.get('plotly_chart')),5)
         app.session_state['tables']=[]
         narrow=copy.deepcopy(self.bundles[-1]);narrow['predictions']=[r for r in narrow['predictions'] if r['Store']==3]
         narrow['history']=[]
