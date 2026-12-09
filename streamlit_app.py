@@ -19,6 +19,7 @@ from forecasting.prepared import levels as prepared_levels, load as load_prepare
 from forecasting.theme import apply_theme,heading,coverage_strip
 from forecasting.decision_ui import render_xyz,render_performance,render_choice,render_inventory_limit,render_weekly_detail
 from forecasting.decision import performance_table
+from forecasting.config import normalize_config
 
 st.set_page_config(page_title='Walmart｜三模型決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
 apply_theme(st)
@@ -42,13 +43,16 @@ def allowed_to_train():
     return hmac.compare_digest(secret,password)
 
 
-st.sidebar.title('資料與模型設定')
-st.sidebar.caption('V4.0 · Python / Streamlit')
 source_mode=st.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],horizontal=True,
     index=1 if st.session_state.get('bundle') or st.session_state.get('tables') else 0,
     help='展示模式讀取四組正式預訓練結果；自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
-if source_mode=='專題已訓練結果':st.sidebar.caption('目前顯示正式四組結果；在主畫面切至「自行匯入／訓練」即可載入資料。')
-with st.sidebar.expander('匯入預測結果',expanded=False):
+training_mode=source_mode=='自行匯入／訓練'
+st.sidebar.title('資料與模型設定' if training_mode else '展示說明')
+st.sidebar.caption('V4.0 · Python / Streamlit')
+if not training_mode:
+    st.sidebar.caption('目前顯示正式四組結果；在主畫面切至「自行匯入／訓練」即可載入資料、調整參數並訓練。')
+if training_mode:
+  with st.sidebar.expander('匯入預測結果',expanded=False):
     result_file=st.file_uploader('三模型 CSV 或完整 result.json',type=['csv','tsv','json','xlsx','xls'],key='result_file')
     if st.button('載入結果',disabled=result_file is None,width='stretch'):
         try:
@@ -58,7 +62,7 @@ with st.sidebar.expander('匯入預測結果',expanded=False):
             st.success('已載入真實結果；匯入本身不會訓練。')
         except Exception as error:st.error(str(error))
 
-with st.sidebar.expander('多檔原始資料',expanded=False):
+  with st.sidebar.expander('多檔原始資料',expanded=False):
     uploads=st.file_uploader('train / stores / features；test 選填',accept_multiple_files=True,
         type=['csv','tsv','json','xlsx','xls'],key='raw_uploads')
     encoding=st.selectbox('CSV 文字編碼',['utf-8-sig','big5','utf-16'])
@@ -84,8 +88,8 @@ with st.sidebar.expander('多檔原始資料',expanded=False):
     if st.session_state.get('input_summary'):st.dataframe(pd.DataFrame(st.session_state.input_summary),hide_index=True)
     st.caption('test.csv 不需 Weekly_Sales；目前僅保留待預測清單。模型仍執行 train 內回測。')
 
-config=parameter_form()
-authorized=allowed_to_train()
+config=parameter_form() if training_mode else normalize_config(st.session_state.get('training_config'))
+authorized=allowed_to_train() if training_mode else False
 tables=st.session_state.get('tables',[])
 base_bundle=st.session_state.get('bundle',{}) if source_mode=='自行匯入／訓練' else {}
 runs=st.session_state.setdefault('interval_runs',{})
@@ -105,11 +109,15 @@ with level_control:
     st.caption('可用 alpha：'+('、'.join(f'{a:g}' for a in sorted(options)) or '尚無結果'))
 config=replace(config,alpha=alpha)
 st.session_state.training_config=config
-with st.expander('準備即時演示所需的水準',expanded=False):
-    levels=st.multiselect('預先訓練的 alpha',list(PUBLIC_ALPHAS),default=list(PUBLIC_ALPHAS))
-    st.caption('這一步會依序訓練所選水準，可能耗時；完成後拖動主畫面 alpha 即可切圖，無須套用或重訓。已有各水準完整 JSON 也可依序從側欄載入。')
-    prepare_clicked=st.button('預先訓練所選水準',disabled=source_mode!='自行匯入／訓練' or not tables or not authorized or not levels)
-train_clicked=st.sidebar.button('開始三模型訓練',type='primary',disabled=source_mode!='自行匯入／訓練' or not tables or not authorized,width='stretch')
+prepare_clicked=False
+train_clicked=False
+levels=[]
+if training_mode:
+    with st.expander('準備即時演示所需的水準',expanded=False):
+        levels=st.multiselect('預先訓練的 alpha',list(PUBLIC_ALPHAS),default=list(PUBLIC_ALPHAS))
+        st.caption('這一步會依序訓練所選水準，可能耗時；完成後拖動主畫面 alpha 即可切圖，無須套用或重訓。已有各水準完整 JSON 也可依序從側欄載入。')
+        prepare_clicked=st.button('預先訓練所選水準',disabled=not tables or not authorized or not levels)
+    train_clicked=st.sidebar.button('開始三模型訓練',type='primary',disabled=not tables or not authorized,width='stretch')
 if train_clicked or prepare_clicked:
     lock=training_lock()
     if not lock.acquire(blocking=False):st.warning('已有訓練任務執行中，請稍後再試。')
