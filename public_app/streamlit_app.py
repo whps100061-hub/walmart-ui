@@ -8,6 +8,8 @@ import streamlit as st
 from forecasting.charts import matrix,filter_scope,training_history
 from forecasting.intervals import coverage_table,PUBLIC_ALPHAS
 from forecasting.theme import apply_theme,heading,coverage_strip
+from forecasting.decision_ui import render_xyz,render_performance,render_choice,render_inventory_limit,render_weekly_detail
+from forecasting.decision import performance_table
 
 ROOT=Path(__file__).parent/'data'
 st.set_page_config(page_title='Walmart｜公開預測展示',page_icon='📊',layout='wide')
@@ -62,16 +64,28 @@ st.caption(f'訓練期 {training_history(history(),cutoff).Date.nunique()} 週�
 selected_dates=[d for d in dates if d>=start][:weeks]
 selected=subset[subset.Date.isin(selected_dates)]
 metrics=coverage_table(selected)
+decision_scores=performance_table(selected)
 coverage_strip(st,alpha,metrics)
-st.caption('目前分群：'+'、'.join(sorted(subset.XYZ.unique()))+'。下方依列比較整體與分群，依欄比較三種模型。')
-st.plotly_chart(matrix(subset,past,start,weeks,history_weeks,height=560),width='stretch',theme=None,
-                config={'displaylogo':False,'scrollZoom':False},key='public_matrix')
-st.caption('灰線＝實績；彩線＝P50；陰影＝預測區間；◆＝節慶。整體／分類帶狀圖為逐序列分位數加總的參考範圍；覆蓋率使用逐筆門市／部門／週計算。')
-st.caption('每圖 MIS（美元，越低越好）按目前篩選範圍的三模型共同有效樣本逐筆計算，n 為樣本數；不含歷史展示線。請在相同 alpha 與樣本下比較模型。MIS 使用載入的區間端點，未還原修正前的區間。')
-with st.expander('MIS 如何判讀？'):
-    st.latex(r'\mathrm{MIS}_{\alpha}=\frac{1}{n}\sum_{i=1}^{n}\left[(U_i-L_i)+\frac{2}{\alpha}\max(L_i-y_i,0)+\frac{2}{\alpha}\max(y_i-U_i,0)\right]')
-    st.write('區間越寬，分數越高；實績落在區間外時另加懲罰。缺失或無限值不納入共同樣本，明細表列出未納入筆數。交叉端點沿用輸入值計分並列出筆數，這類端點不構成有效區間。')
-with st.expander('覆蓋率、資料匯出與模型設定'):
+st.caption('歷史回測｜目前分群：'+'、'.join(sorted(subset.XYZ.unique()))+'。依列比較整體與分群，依欄比較三種模型。')
+tabs=st.tabs(['12 圖預測總覽','XYZ 需求分析','模型績效','模型選擇','資料與匯出','庫存決策延伸'])
+with tabs[0]:
+    st.plotly_chart(matrix(subset,past,start,weeks,history_weeks,height=560),width='stretch',theme=None,
+                    config={'displaylogo':False,'scrollZoom':False},key='public_matrix')
+    st.caption('灰線＝實績；彩線＝P50；陰影＝預測區間；◆＝節慶。整體／分類帶狀圖為逐序列分位數加總的參考範圍；覆蓋率使用逐筆門市／部門／週計算。')
+    st.caption('每圖 MIS 按目前門市、部門與日期範圍的三模型共同有效樣本逐筆計算；同一 alpha 下比較。')
+    if store is not None and dept is not None:
+        with st.expander('查詢單一門市／部門的逐週分位數'):
+            render_weekly_detail(st,selected)
+with tabs[1]:
+    render_xyz(st,subset,past)
+with tabs[2]:
+    render_performance(st,decision_scores)
+    with st.expander('MIS 如何判讀？'):
+        st.latex(r'\mathrm{MIS}_{\alpha}=\frac{1}{n}\sum_{i=1}^{n}\left[(U_i-L_i)+\frac{2}{\alpha}\max(L_i-y_i,0)+\frac{2}{\alpha}\max(y_i-U_i,0)\right]')
+        st.write('MIS 同時計入區間寬度與實績越界懲罰；交叉端點保留來源數值並列出筆數。')
+with tabs[3]:
+    render_choice(st,decision_scores)
+with tabs[4]:
     st.dataframe(metrics,hide_index=True,width='stretch')
     st.download_button('下載目前查詢預測 CSV',selected.to_csv(index=False).encode('utf-8-sig'),
                        f'walmart-alpha-{alpha:g}.csv','text/csv')
@@ -79,4 +93,6 @@ with st.expander('覆蓋率、資料匯出與模型設定'):
     st.json({'alpha':alpha,'筆數':entry['rows'],'回測起點':entry['start'],'回測終點':entry['end'],
              '模型設定':entry['audit']['config'],'來源校驗':entry['source_sha256']})
     st.caption('此為歷史回測，不是未知未來的即時預測。HW 為固定起點多步，其餘模型使用逐週已知歷史；XYZ 沿用全期間資料。')
+with tabs[5]:
+    render_inventory_limit(st)
 st.caption('只提供已發布的 alpha，不插值、不偽造其他水準。公開網站不接受原始資料上傳，也不執行模型訓練。')
