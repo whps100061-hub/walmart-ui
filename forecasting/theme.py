@@ -13,7 +13,7 @@ HOLIDAY = '#C14D67'
 STYLE = f"""<style>
 html, body, [data-testid="stApp"] {{font-family:'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif; color:{INK}; font-variant-numeric:tabular-nums}}
 [data-testid="stAppViewContainer"] {{background:{CANVAS}}}
-.block-container {{max-width:1810px;padding-top:1.15rem;padding-bottom:1.2rem}}
+.block-container {{max-width:1810px;padding-top:5rem;padding-bottom:1.2rem}}
 [data-testid="stVerticalBlock"] {{gap:.32rem}}
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{gap:.62rem}}
 [data-testid="stSidebar"] {{background:#ECF2F6;border-right:1px solid {LINE}}}
@@ -32,7 +32,7 @@ html, body, [data-testid="stApp"] {{font-family:'Noto Sans TC','Microsoft JhengH
 .forecast-strip .metric strong b {{font-weight:700}}
 .forecast-strip .metric small {{display:block;color:{MUTED};font-size:.7rem}}
 .forecast-note {{font-size:.76rem;color:{MUTED};line-height:1.5;margin:.15rem 0 .45rem}}
-@media(max-width:800px) {{.block-container {{padding:1rem .7rem}} .forecast-heading h1 {{font-size:1.25rem}} .forecast-strip .metric {{min-width:45%;border-top:1px solid {LINE}}} .forecast-strip .metric:nth-child(-n+2) {{border-top:0}}}}
+@media(max-width:800px) {{.block-container {{padding:4.5rem .7rem 1rem}} .forecast-heading h1 {{font-size:1.25rem}} .forecast-strip .metric {{min-width:45%;border-top:1px solid {LINE}}} .forecast-strip .metric:nth-child(-n+2) {{border-top:0}}}}
 @media(prefers-reduced-motion:reduce) {{*,*::before,*::after {{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}}}
 </style>"""
 
