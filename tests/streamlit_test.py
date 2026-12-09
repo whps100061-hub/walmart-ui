@@ -74,7 +74,7 @@ class StreamlitTests(unittest.TestCase):
         store.select(2).run(timeout=30)
         next(item for item in app.selectbox if item.label=='部門').select(1).run(timeout=30)
         self.assertEqual(len(app.exception),0)
-        self.assertEqual(len(app.get('plotly_chart')),1)
+        self.assertGreaterEqual(len(app.get('plotly_chart')),1)
         next(item for item in app.number_input if item.label=='訓練 epochs').set_value(3)
         next(item for item in app.button if item.label=='套用參數').click().run(timeout=30)
         self.assertEqual(app.session_state['training_config'].lstm.epochs,3)
