@@ -1,9 +1,8 @@
 # Walmart Streamlit 決策面板 V4.0
 
-決策者介面：https://walmart-ui-mmix3yxxbpvdvgg5qrktpc.streamlit.app/ （來源：本專案 main / streamlit_app.py）。
-已訓練結果公開展示：https://walmart-ui-h9iyjw99w8sehsgzul8cqe.streamlit.app/ （來源：本專案 main / public_app/streamlit_app.py）。
+統一決策者介面：https://walmart-ui-h9iyjw99w8sehsgzul8cqe.streamlit.app/ 。既有完整介面網址 https://walmart-ui-mmix3yxxbpvdvgg5qrktpc.streamlit.app/ 也執行同一份主程式，供舊連結繼續使用。
 
-唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。完整匯入及訓練入口為 `streamlit_app.py`，現在預設直接展示正式四組 alpha 結果；側欄切到「自行匯入／訓練」即可使用多檔匯入、切分日與三模型參數、訓練及匯出。輕量公開展示入口仍為 `public_app/streamlit_app.py`。兩者皆以 Python / Streamlit 撰寫，共用 forecasting 模組。主畫面 alpha 固定 0.1、0.2、0.3、0.4，尚未備妥的自行訓練水準不顯示其他水準的曲線。
+唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。兩個既有 Streamlit 入口現在共用根目錄 `streamlit_app.py`；公開入口檔 `public_app/streamlit_app.py` 僅轉入同一主程式。主畫面「資料來源」可切換正式已訓練結果與「自行匯入／訓練」，後者保留多檔匯入、切分日、三模型參數、訓練及匯出。主畫面 alpha 固定 0.1、0.2、0.3、0.4，尚未備妥的自行訓練水準不顯示其他水準的曲線。
 
 GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（8502 埠）；側欄可選 LSTM auto／CUDA／CPU。4 GB 顯存支援小批次梯度累積，保留原 Batch size 的更新次數。安裝、驗證與換電腦展示方式見 [GPU 說明](docs/gpu.md)。
 
@@ -17,7 +16,7 @@ GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（85
 
 2026-11-28：已套用使用者最終 Notebook 的三模型參數與雙層 512 單元 LSTM。參數對照、安裝、回歸測試、正式資料完整訓練及 UI 驗收請見 [完整測試步驟](docs/final-parameters-testing.md)。
 
-專案主入口已改為 Python + Streamlit。主畫面為固定 4 × 3 的互動帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。視覺樣式集中於 `forecasting/theme.py`，用固定模型色、訓練／測試背景分界和覆蓋率橫列協助比較；每圖仍有 MIS、共同樣本數與實際值／預測值／區間圖例。總覽矩陣最小高度 560 px，另提供放大閱讀；手機建議橫向觀看 12 圖比較。
+專案主入口為 Python + Streamlit。未指定單一門市與部門時，首頁顯示 4 × 3 帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。同時指定門市與部門後，首頁只顯示該序列所屬 XYZ 類別的三模型圖，隱藏整體與其他類別。視覺樣式集中於 `forecasting/theme.py`；每圖保留 MIS、共同樣本數與實際值／預測值／區間圖例。
 
 決策導覽增加 XYZ 需求分析、模型績效、模型選擇與庫存決策延伸。XYZ 占比按不同門市／部門序列計算，沿用正式分類；未附 CV 時不重新分群。MAE 與 MAPE 依目前篩選的真實回測實績與三模型 P50 計算，三模型共用有效逐筆樣本；MAPE 排除實績為零的列並顯示分母樣本數。模型選擇依使用者指定的 MAE、MAPE、名目覆蓋率差距或 MIS 排序，僅稱「較具優勢」，不宣稱庫存成本最適。現有預測單位為週銷售金額，庫存頁不輸出虛構補貨件數；需另有 SKU 銷量、價格、庫存與前置時間資料。
 
@@ -36,7 +35,7 @@ Windows 請使用已安裝依賴的 Python 環境執行 `python run_ui.py`。公
 
 ## 操作
 
-1. 開啟完整介面即可查看四組正式結果；展示時調整主畫面 alpha、門市與部門。要使用自己的資料，先在左側「資料來源」選擇「自行匯入／訓練」，再匯入預測 CSV 或包含 history/audit 的完整 result.json；CSV 不包含的歷史與參數不會被假設已知。
+1. 開啟統一介面即可查看四組正式結果；展示時調整主畫面 alpha、門市與部門。要使用自己的資料，在主畫面「資料來源」選擇「自行匯入／訓練」，再於側欄匯入預測 CSV 或包含 history/audit 的完整 result.json；CSV 不包含的歷史與參數不會被假設已知。
 2. 若要訓練，在「多檔原始資料」同時選取 train、stores、features；test 可選填。支援 CSV、TSV、JSON、XLSX、XLS，30 檔／80 MB；Excel 可逐檔選工作表。
 3. 設定切分日期及模型參數，按「套用參數」，再按「開始三模型訓練」。更改表單不會自動重新訓練。舊結果保留原參數，介面提示目前圖表尚未套用新設定。
 4. 主畫面可選門市、部門、顯示起始週及週數；每列三模型共用 Y 刻度。陰影是 P10–P90，彩線是 P50，灰線是實績，菱形是節慶，虛直線為顯示的預測起點。
@@ -87,7 +86,7 @@ HW 為固定起點多步；LightGBM／LSTM 為逐週已知歷史。XYZ 依全期
 
 ## Streamlit Community Cloud
 
-選擇 GitHub repository `whps100061-hub/walmart-ui`、branch `main`、公開展示入口 `public_app/streamlit_app.py`，Python 3.12。平台使用 public_app/requirements.txt；需要原始資料匯入及訓練時改選根目錄 streamlit_app.py 與 requirements.txt；不需要 GitHub Pages，也不使用 Dockerfile 啟動 Community Cloud。
+選擇 GitHub repository `whps100061-hub/walmart-ui`、branch `main`、入口 `public_app/streamlit_app.py`，平台會透過轉接檔執行根目錄 `streamlit_app.py`，並由 `public_app/requirements.txt` 安裝同一份完整依賴。既有根目錄入口仍可使用。不需要 GitHub Pages 或 Dockerfile。
 
 若要限制運算，在平台 Secrets 設定 `TRAINING_TOKEN = "你自行設定的密碼"`；本機可用環境變數或 .streamlit/secrets.toml（已排除 Git）。密碼只限制訓練按鈕；結果由各使用者自行匯入，不提供共用結果目錄瀏覽。
 

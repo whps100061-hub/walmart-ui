@@ -55,6 +55,12 @@ class MISTests(unittest.TestCase):
         labels=[a.text for a in fig.layout.annotations if a.text.startswith('MIS')]
         self.assertEqual(labels[0],'MIS $10.00 · n=1')
         self.assertEqual(labels.count('MIS — 無法評估'),6)
+        series=filter_scope(fixture(),store=1,dept=1)
+        focused=matrix(series,groups=['X'])
+        self.assertEqual(len([key for key in focused.layout if key.startswith('xaxis')]),3)
+        self.assertEqual(len([a for a in focused.layout.annotations if a.text.startswith('MIS')]),3)
+        self.assertEqual(sum('━ 實際值' in a.text for a in focused.layout.annotations),3)
+        self.assertFalse(any(a.text in ('整體','Y','Z') for a in focused.layout.annotations))
         empty=fixture();empty['Weekly_Sales']=np.nan
         self.assertTrue(all(a.text=='MIS — 無法評估' for a in matrix(empty).layout.annotations if a.text.startswith('MIS')))
 
