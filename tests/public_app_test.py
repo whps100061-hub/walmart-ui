@@ -16,7 +16,8 @@ class PublicAppTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         mode = next(item for item in app.radio if item.label == '資料來源')
         self.assertEqual(mode.value, '專題已訓練結果')
-        self.assertGreaterEqual(len(app.get('file_uploader')), 2)
+        self.assertEqual(len(app.get('file_uploader')), 0)
+        self.assertFalse(any(item.label == '開始三模型訓練' for item in app.button))
         self.assertGreaterEqual(len(app.get('plotly_chart')), 4)
 
         alpha = next(item for item in app.select_slider if item.label == 'alpha（雙尾總機率）')
@@ -26,6 +27,7 @@ class PublicAppTests(unittest.TestCase):
 
         next(item for item in app.radio if item.label == '資料來源').set_value('自行匯入／訓練').run(timeout=60)
         self.assertEqual(len(app.exception), 0)
+        self.assertGreaterEqual(len(app.get('file_uploader')), 2)
         self.assertTrue(any(item.label == '開始三模型訓練' for item in app.button))
 
 

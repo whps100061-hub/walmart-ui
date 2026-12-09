@@ -2,7 +2,7 @@
 
 統一決策者介面：https://walmart-ui-h9iyjw99w8sehsgzul8cqe.streamlit.app/ 。既有完整介面網址 https://walmart-ui-mmix3yxxbpvdvgg5qrktpc.streamlit.app/ 也執行同一份主程式，供舊連結繼續使用。
 
-唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。兩個既有 Streamlit 入口現在共用根目錄 `streamlit_app.py`；公開入口檔 `public_app/streamlit_app.py` 僅轉入同一主程式。主畫面「資料來源」可切換正式已訓練結果與「自行匯入／訓練」，後者保留多檔匯入、切分日、三模型參數、訓練及匯出。主畫面 alpha 固定 0.1、0.2、0.3、0.4，尚未備妥的自行訓練水準不顯示其他水準的曲線。
+唯一維護與部署 repository 為 `whps100061-hub/walmart-ui`。兩個既有 Streamlit 入口現在共用根目錄 `streamlit_app.py`；公開入口檔 `public_app/streamlit_app.py` 僅轉入同一主程式。主畫面「資料來源」可切換正式已訓練結果與「自行匯入／訓練」；匯入控件、模型參數與訓練按鈕只在後者出現，保留多檔匯入、切分日、三模型訓練及匯出。主畫面 alpha 固定 0.1、0.2、0.3、0.4，尚未備妥的自行訓練水準不顯示其他水準的曲線。
 
 GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（8502 埠）；側欄可選 LSTM auto／CUDA／CPU。4 GB 顯存支援小批次梯度累積，保留原 Batch size 的更新次數。安裝、驗證與換電腦展示方式見 [GPU 說明](docs/gpu.md)。
 

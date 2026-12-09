@@ -55,6 +55,8 @@ class MigrationTests(unittest.TestCase):
         app.run(timeout=30)
         self.assertEqual(len(app.exception),0)
         self.assertEqual(app.session_state['training_config'].hw.stl_trend,79)
+        next(x for x in app.radio if x.label=='資料來源').set_value('自行匯入／訓練').run(timeout=30)
+        self.assertEqual(len(app.exception),0)
         self.assertEqual(next(x for x in app.number_input if x.label=='隱藏單元數').value,16)
         next(x for x in app.button if x.label=='套用參數').click().run(timeout=30)
         self.assertEqual(len(app.exception),0)

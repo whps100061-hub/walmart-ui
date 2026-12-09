@@ -36,6 +36,7 @@ class ProgressTests(unittest.TestCase):
     def test_quick_profile_is_explicit_and_restorable(self):
         from streamlit.testing.v1 import AppTest
         app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'streamlit_app.py')).run(timeout=30)
+        next(x for x in app.radio if x.label=='資料來源').set_value('自行匯入／訓練').run(timeout=30)
         next(x for x in app.button if x.label=='套用快速試跑參數').click().run(timeout=30)
         self.assertEqual(app.session_state['training_config'].lstm.hidden_size,32)
         self.assertEqual(next(x for x in app.number_input if x.label=='訓練 epochs').value,3)
