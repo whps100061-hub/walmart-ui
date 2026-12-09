@@ -46,7 +46,6 @@ st.sidebar.title('資料與模型設定')
 st.sidebar.caption('V4.0 · Python / Streamlit')
 source_mode=st.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],horizontal=True,
     index=1 if st.session_state.get('bundle') or st.session_state.get('tables') else 0,
-    key='source_mode',
     help='展示模式讀取四組正式預訓練結果；自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
 if source_mode=='專題已訓練結果':st.sidebar.caption('目前顯示正式四組結果；在主畫面切至「自行匯入／訓練」即可載入資料。')
 with st.sidebar.expander('匯入預測結果',expanded=False):
