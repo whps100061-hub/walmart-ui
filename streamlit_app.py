@@ -44,10 +44,11 @@ def allowed_to_train():
 
 st.sidebar.title('資料與模型設定')
 st.sidebar.caption('V4.0 · Python / Streamlit')
-source_mode=st.sidebar.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],
+source_mode=st.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],horizontal=True,
     index=1 if st.session_state.get('bundle') or st.session_state.get('tables') else 0,
+    key='source_mode',
     help='展示模式讀取四組正式預訓練結果；自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
-if source_mode=='專題已訓練結果':st.sidebar.caption('目前顯示正式四組結果；要使用匯入資料訓練，請切至「自行匯入／訓練」。')
+if source_mode=='專題已訓練結果':st.sidebar.caption('目前顯示正式四組結果；在主畫面切至「自行匯入／訓練」即可載入資料。')
 with st.sidebar.expander('匯入預測結果',expanded=False):
     result_file=st.file_uploader('三模型 CSV 或完整 result.json',type=['csv','tsv','json','xlsx','xls'],key='result_file')
     if st.button('載入結果',disabled=result_file is None,width='stretch'):
@@ -166,7 +167,8 @@ if st.session_state.get('display_start') not in dates:st.session_state.display_s
 start=filters[2].selectbox('顯示起始週',dates,key='display_start')
 weeks=filters[3].selectbox('測試期顯示週數',[4,8,13,26,52],index=4 if bundle.get('prepared') else 2)
 history_weeks=filters[4].selectbox('訓練歷史週數',[4,8,12,26,52,91],index=5 if bundle.get('prepared') else 2)
-density=filters[5].selectbox('圖表密度',['總覽 12 圖','放大閱讀'])
+density=filters[5].selectbox('圖表密度',['標準檢視','放大閱讀'])
+single_series=store is not None and dept is not None
 cutoff=bundle.get('audit',{}).get('config',{}).get('cutoff') or (predictions.Date.min() if not predictions.empty else config.cutoff)
 training_past=training_history(past,cutoff)
 if bundle.get('prepared'):
@@ -179,16 +181,27 @@ if not selected.empty:
     result_alpha=frame_alpha(selected)
     summary=coverage_table(exported)
     coverage_strip(st,result_alpha,summary)
-tabs=st.tabs(['12 圖預測總覽','XYZ 需求分析','模型績效','模型選擇',
+tabs=st.tabs(['單一門市／部門預測' if single_series else '12 圖預測總覽','XYZ 需求分析','模型績效','模型選擇',
               '資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較','庫存決策延伸'])
 with tabs[0]:
-    st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,weeks,history_weeks,
-                           560 if density=='總覽 12 圖' else 900),width='stretch',theme=None,
-                    config={'displaylogo':False,'scrollZoom':False},key='forecast_matrix')
-    if selected.empty:st.caption('此門市／部門尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
+    if selected.empty and single_series:
+        st.info('此門市／部門尚無預測結果。可載入模型輸出或開始三模型訓練。')
+    elif single_series and selected.XYZ.nunique()!=1:
+        st.error('此門市／部門出現多個 XYZ 分類，請先確認來源資料。')
+    else:
+        groups=[selected.XYZ.iloc[0]] if single_series else None
+        if single_series:
+            st.subheader(f'門市 {store}・部門 {dept}｜{groups[0]} 類')
+            st.caption('僅顯示此門市／部門的 STL + HW、LightGBM、LSTM 區間預測；整體與其他 XYZ 類別已隱藏。')
+        st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,weeks,history_weeks,
+                               (360 if density=='標準檢視' else 560) if single_series else (560 if density=='標準檢視' else 900),
+                               groups=groups),width='stretch',theme=None,
+                        config={'displaylogo':False,'scrollZoom':False},key='forecast_matrix')
+    if selected.empty:st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
         labels='、'.join(sorted(selected.XYZ.unique()))
-        st.caption(f'來源：{"專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果")}｜分類：{labels}｜同列三模型共用刻度；跨時序分位數加總僅為參考範圍，非校準後總需求區間。')
+        st.caption(f'來源：{"專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果")}｜分類：{labels}｜同列三模型共用刻度。'+
+                   ('' if single_series else '跨時序分位數加總僅為參考範圍，非校準後總需求區間。'))
         st.caption('每圖 MIS 使用該範圍三模型共同有效的逐筆樣本；同一 alpha 下越低越好。實線＝實績，彩線＝P50，陰影＝區間，◆＝節慶。')
         if store is not None and dept is not None and 'XYZ_Fallback' in selected and selected.XYZ_Fallback.any():
             st.caption('此部門為低均值時序，依原程式回填 X，並非通過 CV 門檻的穩定需求判定。')

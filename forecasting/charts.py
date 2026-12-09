@@ -32,9 +32,13 @@ def weekly(frame,model):
     return result.reset_index()
 
 
-def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=560):
-    fig=make_subplots(rows=4,cols=3,shared_yaxes='rows',horizontal_spacing=.038,
-        vertical_spacing=.118,column_titles=list(MODELS.values()))
+def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=560,groups=None):
+    """Show the 12-panel overview or only the selected Store/Dept's XYZ row."""
+    shown_groups=list(GROUPS if groups is None else groups)
+    if not shown_groups or any(group not in GROUPS for group in shown_groups):
+        raise ValueError('圖表分群必須為整體、X、Y 或 Z。')
+    fig=make_subplots(rows=len(shown_groups),cols=3,shared_yaxes='rows',horizontal_spacing=.038,
+        vertical_spacing=.118 if len(shown_groups)>1 else 0,column_titles=list(MODELS.values()))
     for title,model in zip(fig.layout.annotations,MODELS):
         title.update(yshift=40,font={'size':13,'color':COLORS[model],'family':'Noto Sans TC, Microsoft JhengHei, sans-serif'})
     frame=predictions.copy()
@@ -45,7 +49,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         target_dates=[d for d in dates if d>=start][:weeks]
         frame=frame[frame.Date.isin(target_dates)]
     scores=mis_table(frame)
-    for row,group in enumerate(GROUPS,1):
+    for row,group in enumerate(shown_groups,1):
         axis_name='yaxis'+('' if row==1 else str((row-1)*3+1))
         domain=fig.layout[axis_name].domain
         fig.add_annotation(x=0,xshift=-18,y=sum(domain)/2,xref='paper',yref='paper',text=f'<b>{group}</b>',
@@ -104,7 +108,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
             fig.add_trace(go.Scatter(x=holidays.Date,y=holidays[f'P50_{model}'],mode='markers',marker={'color':HOLIDAY,'size':5,'symbol':'diamond'},name='節慶',showlegend=False,
                 hovertemplate='%{x}<br>節慶週 P50 %{y:,.2f}<extra></extra>'),**common)
             fig.add_vline(x=data.Date.iloc[0],line_dash='dot',line_color='#7891A3',line_width=1,**common)
-    fig.update_layout(height=max(height,560),margin={'l':68,'r':12,'t':66,'b':10},paper_bgcolor=PAPER,plot_bgcolor=PAPER,
+    fig.update_layout(height=max(height,300 if len(shown_groups)==1 else 560),margin={'l':68,'r':12,'t':66,'b':10},paper_bgcolor=PAPER,plot_bgcolor=PAPER,
         hovermode='x unified',font={'family':'Noto Sans TC, Microsoft JhengHei, sans-serif','size':10,'color':INK},
         hoverlabel={'bgcolor':PAPER,'font_size':11,'font_color':INK},uirevision='matrix')
     fig.update_xaxes(type='date',tickformat='%y/%m',nticks=3,showgrid=False,tickfont={'size':9,'color':MUTED})
