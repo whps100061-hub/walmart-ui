@@ -201,7 +201,7 @@ with tabs[0]:
             st.subheader(f'門市 {store}・部門 {dept}｜{groups[0]} 類')
             st.caption('僅顯示此門市／部門的 STL + HW、LightGBM、LSTM 區間預測；整體與其他 XYZ 類別已隱藏。')
         st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,weeks,history_weeks,
-                               (360 if density=='標準檢視' else 560) if single_series else (560 if density=='標準檢視' else 900),
+                               (390 if density=='標準檢視' else 560) if single_series else (720 if density=='標準檢視' else 960),
                                groups=groups),width='stretch',theme=None,
                         config={'displaylogo':False,'scrollZoom':False},key='forecast_matrix')
     if selected.empty:st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
@@ -244,7 +244,6 @@ with tabs[5]:
 with tabs[6]:
     st.caption('alpha 為雙尾總機率，名目預測區間水準＝1−alpha。覆蓋率以逐筆門市／部門／週的實績落在上下界內的比例計算，套用上方門市、部門與日期篩選；不是加總圖帶的覆蓋率。')
     metrics=coverage_table(exported)
-    st.latex(r'\mathrm{MIS}_{\alpha}=\frac{1}{n}\sum_{i=1}^{n}\left[(U_i-L_i)+\frac{2}{\alpha}\max(L_i-y_i,0)+\frac{2}{\alpha}\max(y_i-U_i,0)\right]')
     st.caption('MIS 同時考慮區間寬度與落在區間外的懲罰。非有限值不納入共同樣本；交叉端點按輸入原值計分，筆數列於表中。')
     if metrics.empty:st.info('尚無可評估的實績與預測區間。')
     else:

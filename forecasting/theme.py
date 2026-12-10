@@ -17,21 +17,22 @@ html, body, [data-testid="stApp"] {{font-family:'Noto Sans TC','Microsoft JhengH
 [data-testid="stVerticalBlock"] {{gap:.32rem}}
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{gap:.62rem}}
 [data-testid="stSidebar"] {{background:#ECF2F6;border-right:1px solid {LINE}}}
-[data-testid="stPlotlyChart"] {{background:{PAPER};border:1px solid {LINE};border-radius:9px;padding:.35rem .45rem}}
+[data-testid="stPlotlyChart"] {{background:{PAPER};border:1px solid #C5D6E2;border-radius:12px;padding:.55rem .65rem;box-shadow:0 8px 24px rgba(24,48,71,.07)}}
+[data-baseweb="tab-list"] button {{font-size:.9rem;font-weight:600}}
 [data-testid="stSelectbox"] label,[data-testid="stSlider"] label {{font-weight:600;color:{INK}}}
 [data-testid="stSelectbox"] [data-baseweb="select"]>div {{background:{PAPER};border-color:#C7D5DF}}
 [data-testid="stSelectbox"] [data-baseweb="select"]>div:focus-within {{box-shadow:0 0 0 2px #70A9C8}}
 .forecast-heading {{border-left:4px solid #2868A8;padding:.08rem 0 .08rem .9rem;margin:.15rem 0 .6rem}}
-.forecast-heading h1 {{font-size:1.56rem;line-height:1.22;letter-spacing:-.035em;margin:0;color:{INK};font-weight:700}}
-.forecast-heading p {{color:{MUTED};font-size:.82rem;line-height:1.4;margin:.3rem 0 0}}
+.forecast-heading h1 {{font-size:1.85rem;line-height:1.2;letter-spacing:-.035em;margin:0;color:{INK};font-weight:750}}
+.forecast-heading p {{color:{MUTED};font-size:.94rem;line-height:1.45;margin:.35rem 0 0}}
 .forecast-strip {{display:flex;align-items:stretch;flex-wrap:wrap;background:{PAPER};border:1px solid {LINE};border-radius:7px;margin:.25rem 0 .45rem}}
 .forecast-strip .metric {{min-width:145px;flex:1;padding:.52rem .8rem;border-left:1px solid {LINE}}}
 .forecast-strip .metric:first-child {{border-left:0;flex:1.2}}
-.forecast-strip .metric span {{display:block;color:{MUTED};font-size:.72rem;line-height:1.25}}
-.forecast-strip .metric strong {{display:block;color:{INK};font-size:1.02rem;font-weight:700;line-height:1.5}}
+.forecast-strip .metric span {{display:block;color:{MUTED};font-size:.82rem;line-height:1.3}}
+.forecast-strip .metric strong {{display:block;color:{INK};font-size:1.2rem;font-weight:700;line-height:1.45}}
 .forecast-strip .metric strong b {{font-weight:700}}
-.forecast-strip .metric small {{display:block;color:{MUTED};font-size:.7rem}}
-.forecast-note {{font-size:.76rem;color:{MUTED};line-height:1.5;margin:.15rem 0 .45rem}}
+.forecast-strip .metric small {{display:block;color:{MUTED};font-size:.78rem}}
+.forecast-note {{font-size:.84rem;color:{MUTED};line-height:1.5;margin:.15rem 0 .45rem}}
 @media(max-width:800px) {{.block-container {{padding:4.5rem .7rem 1rem}} .forecast-heading h1 {{font-size:1.25rem}} .forecast-strip .metric {{min-width:45%;border-top:1px solid {LINE}}} .forecast-strip .metric:nth-child(-n+2) {{border-top:0}}}}
 @media(prefers-reduced-motion:reduce) {{*,*::before,*::after {{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}}}
 </style>"""
