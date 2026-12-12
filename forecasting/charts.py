@@ -9,6 +9,8 @@ from forecasting.theme import INK,MUTED,LINE,PAPER,MODEL_COLORS,HOLIDAY
 GROUPS=['整體','X','Y','Z']
 COLORS=MODEL_COLORS
 BANDS={'HW':'rgba(40,104,168,.27)','LGBM':'rgba(184,117,40,.27)','LSTM':'rgba(8,127,121,.27)'}
+OVERVIEW_Y_MAX=120_000_000
+SERIES_Y_MAX=120_000
 
 
 def filter_scope(frame,store=None,dept=None):
@@ -113,4 +115,10 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         hoverlabel={'bgcolor':PAPER,'font_size':13,'font_color':INK},uirevision='matrix')
     fig.update_xaxes(type='date',tickformat='%y/%m',nticks=3,showgrid=False,tickfont={'size':11,'color':MUTED})
     fig.update_yaxes(nticks=3,tickformat='~s',gridcolor=LINE,zeroline=False,tickfont={'size':11,'color':MUTED})
+    if len(shown_groups)==len(GROUPS):
+        fig.update_yaxes(range=[0,OVERVIEW_Y_MAX],tickmode='array',
+            tickvals=[0,60_000_000,OVERVIEW_Y_MAX],ticktext=['0','60M','120M'])
+    else:
+        fig.update_yaxes(range=[0,SERIES_Y_MAX],tickmode='array',
+            tickvals=[0,60_000,SERIES_Y_MAX],ticktext=['0','60K','120K'])
     return fig
