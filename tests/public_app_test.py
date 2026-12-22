@@ -20,15 +20,25 @@ class PublicAppTests(unittest.TestCase):
         self.assertFalse(any(item.label == '開始三模型訓練' for item in app.button))
         self.assertGreaterEqual(len(app.get('plotly_chart')), 4)
 
-        alpha = next(item for item in app.select_slider if item.label == 'alpha（雙尾總機率）')
+        alpha = next(item for item in app.select_slider if item.label == 'alpha')
         self.assertEqual(list(alpha.options), ['0.1', '0.2', '0.3', '0.4'])
-        alpha.set_value(.3).run(timeout=60)
+        self.assertEqual(list(next(item for item in app.selectbox if item.label == '門市').options), ['全部', '31'])
+        self.assertEqual(list(next(item for item in app.selectbox if item.label == '部門').options), ['全部', '3'])
+        self.assertFalse(any(item.label in {'顯示起始週', '測試期顯示週數', '訓練歷史週數'} for item in app.selectbox))
+        self.assertTrue(any(item.label == '圖表密度' for item in app.selectbox))
+        next(item for item in app.selectbox if item.label == '門市').select(31).run(timeout=60)
+        next(item for item in app.selectbox if item.label == '部門').select(3).run(timeout=60)
+        self.assertEqual(len(app.exception), 0)
+        self.assertTrue(any('門市 31・部門 3' in item.value for item in app.subheader))
+        next(item for item in app.select_slider if item.label == 'alpha').set_value(.3).run(timeout=60)
         self.assertEqual(len(app.exception), 0)
 
         next(item for item in app.radio if item.label == '資料來源').set_value('自行匯入／訓練').run(timeout=60)
         self.assertEqual(len(app.exception), 0)
         self.assertGreaterEqual(len(app.get('file_uploader')), 2)
         self.assertTrue(any(item.label == '開始三模型訓練' for item in app.button))
+        self.assertTrue(all(any(item.label == label for item in app.selectbox) for label in
+                            ['顯示起始週', '測試期顯示週數', '訓練歷史週數', '圖表密度']))
 
 
 if __name__ == '__main__':

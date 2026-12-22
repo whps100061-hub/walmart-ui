@@ -27,7 +27,7 @@ class PresentationTests(unittest.TestCase):
             self.assertEqual(len(app.exception),0)
             self.assertEqual([call.args[1].alpha for call in train.call_args_list],[.1,.2,.3,.4])
             self.assertEqual(len(app.session_state['interval_runs']),4)
-            next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.4).run(timeout=30)
+            next(x for x in app.select_slider if x.label=='alpha').set_value(.4).run(timeout=30)
             self.assertEqual(train.call_count,4)
 
     def test_exact_selection_and_source_isolation(self):
@@ -46,17 +46,17 @@ class PresentationTests(unittest.TestCase):
         app.session_state['bundle']=b;app.session_state['interval_runs']=runs
         with patch('forecasting.service.run',side_effect=AssertionError('Slider must never train')):
             app.run(timeout=30)
-            slider=next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）')
+            slider=next(x for x in app.select_slider if x.label=='alpha')
             slider.set_value(.1).run(timeout=30)
             self.assertEqual(len(app.exception),0)
             score_line=' '.join(x.value for x in app.markdown)
             self.assertIn('P5–P95',score_line)
             self.assertIn('100.0%',score_line)
             self.assertTrue(any('P95_HW' in table.value.columns for table in app.dataframe))
-            next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.2).run(timeout=30)
+            next(x for x in app.select_slider if x.label=='alpha').set_value(.2).run(timeout=30)
             self.assertIn('0.0%', ' '.join(x.value for x in app.markdown))
             self.assertTrue(any('P90_HW' in table.value.columns for table in app.dataframe))
-            next(x for x in app.select_slider if x.label=='alpha（雙尾總機率）').set_value(.3).run(timeout=30)
+            next(x for x in app.select_slider if x.label=='alpha').set_value(.3).run(timeout=30)
             self.assertTrue(any('尚未備妥' in x.value for x in app.info))
             self.assertEqual(len(app.exception),0)
 

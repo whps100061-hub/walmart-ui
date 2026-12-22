@@ -104,7 +104,7 @@ intro,level_control=st.columns([2.8,1.2],vertical_alignment='bottom')
 with intro:
     heading(st,'Walmart 決策預測面板','比較整體與 X／Y／Z 分群的三模型預測區間，依門市與部門查詢。')
 with level_control:
-    alpha=st.select_slider('alpha（雙尾總機率）',options=list(PUBLIC_ALPHAS),key='main_alpha',
+    alpha=st.select_slider('alpha',options=list(PUBLIC_ALPHAS),key='main_alpha',
                     help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
     st.caption('可用 alpha：'+('、'.join(f'{a:g}' for a in sorted(options)) or '尚無結果'))
 config=replace(config,alpha=alpha)
@@ -157,24 +157,30 @@ predictions=pd.DataFrame(bundle.get('predictions',[]))
 history=pd.DataFrame(bundle.get('history',[]))
 catalog=scope_catalog(pd.DataFrame(base_bundle.get('predictions',[])),pd.DataFrame(base_bundle.get('history',[])),tables)
 signature=comparison_signature(base_bundle)
-filters=st.columns([1,1,1.5,1,1,1])
-stores=['全部']+sorted(catalog.Store.unique().tolist())
+filters=st.columns([1,1,1.5,1,1,1]) if training_mode else st.columns([1,1,1])
+stores=['全部']+sorted(catalog.Store.unique().tolist()) if training_mode else ['全部',31]
 if st.session_state.get('scope_store') not in stores:st.session_state.scope_store='全部'
 store=filters[0].selectbox('門市',stores,key='scope_store',help='可輸入編號搜尋；原始資料確認後即可選擇，無須等待模型訓練。')
 store=None if store=='全部' else store
 store_frame=filter_scope(catalog,store)
-departments=['全部']+(sorted(store_frame.Dept.unique().tolist()) if not store_frame.empty else [])
+departments=['全部']+(sorted(store_frame.Dept.unique().tolist()) if not store_frame.empty else []) if training_mode else ['全部',3]
 if st.session_state.get('scope_dept') not in departments:st.session_state.scope_dept='全部'
 dept=filters[1].selectbox('部門',departments,key='scope_dept',help='只列出所選門市存在的部門，可輸入編號搜尋。')
 dept=None if dept=='全部' else dept
 selected=filter_scope(predictions,store,dept)
 past=filter_scope(history,store,dept)
 dates=sorted(selected.Date.unique()) if not selected.empty else ['尚無資料']
-if st.session_state.get('display_start') not in dates:st.session_state.display_start=dates[0]
-start=filters[2].selectbox('顯示起始週',dates,key='display_start')
-weeks=filters[3].selectbox('測試期顯示週數',[4,8,13,26,52],index=4 if bundle.get('prepared') else 2)
-history_weeks=filters[4].selectbox('訓練歷史週數',[4,8,12,26,52,91],index=5 if bundle.get('prepared') else 2)
-density=filters[5].selectbox('圖表密度',['標準檢視','放大閱讀'])
+if training_mode:
+    if st.session_state.get('display_start') not in dates:st.session_state.display_start=dates[0]
+    start=filters[2].selectbox('顯示起始週',dates,key='display_start')
+    weeks=filters[3].selectbox('測試期顯示週數',[4,8,13,26,52],index=4 if bundle.get('prepared') else 2)
+    history_weeks=filters[4].selectbox('訓練歷史週數',[4,8,12,26,52,91],index=5 if bundle.get('prepared') else 2)
+    density=filters[5].selectbox('圖表密度',['標準檢視','放大閱讀'])
+else:
+    start=dates[0]
+    weeks=52
+    history_weeks=91
+    density=filters[2].selectbox('圖表密度',['標準檢視','放大閱讀'])
 single_series=store is not None and dept is not None
 cutoff=bundle.get('audit',{}).get('config',{}).get('cutoff') or (predictions.Date.min() if not predictions.empty else config.cutoff)
 training_past=training_history(past,cutoff)
