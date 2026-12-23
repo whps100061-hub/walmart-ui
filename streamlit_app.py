@@ -158,13 +158,15 @@ history=pd.DataFrame(bundle.get('history',[]))
 catalog=scope_catalog(pd.DataFrame(base_bundle.get('predictions',[])),pd.DataFrame(base_bundle.get('history',[])),tables)
 signature=comparison_signature(base_bundle)
 filters=st.columns([1,1,1.5,1,1,1]) if training_mode else st.columns([1,1,1])
-stores=['全部']+sorted(catalog.Store.unique().tolist()) if training_mode else ['全部',31]
+prepared_departments={1:[17],31:[3,13]}
+stores=['全部']+sorted(catalog.Store.unique().tolist()) if training_mode else ['全部',*sorted(prepared_departments)]
 if st.session_state.get('scope_store') not in stores:st.session_state.scope_store='全部'
 store=filters[0].selectbox('門市',stores,key='scope_store',help='可輸入編號搜尋；原始資料確認後即可選擇，無須等待模型訓練。')
 store=None if store=='全部' else store
 store_frame=filter_scope(catalog,store)
-departments=['全部']+(sorted(store_frame.Dept.unique().tolist()) if not store_frame.empty else []) if training_mode else ['全部',3]
-if st.session_state.get('scope_dept') not in departments:st.session_state.scope_dept='全部'
+departments=(['全部']+(sorted(store_frame.Dept.unique().tolist()) if not store_frame.empty else [])
+             if training_mode else (prepared_departments[store] if store is not None else ['全部']))
+if st.session_state.get('scope_dept') not in departments:st.session_state.scope_dept=departments[0]
 dept=filters[1].selectbox('部門',departments,key='scope_dept',help='只列出所選門市存在的部門，可輸入編號搜尋。')
 dept=None if dept=='全部' else dept
 selected=filter_scope(predictions,store,dept)
