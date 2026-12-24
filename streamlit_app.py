@@ -158,7 +158,7 @@ history=pd.DataFrame(bundle.get('history',[]))
 catalog=scope_catalog(pd.DataFrame(base_bundle.get('predictions',[])),pd.DataFrame(base_bundle.get('history',[])),tables)
 signature=comparison_signature(base_bundle)
 filters=st.columns([1,1,1.5,1,1,1]) if training_mode else st.columns([1,1,1])
-prepared_departments={1:[17],2:[82],31:[3]}
+prepared_departments={1:[17],31:[3,13]}
 stores=['全部']+sorted(catalog.Store.unique().tolist()) if training_mode else ['全部',*sorted(prepared_departments)]
 if st.session_state.get('scope_store') not in stores:st.session_state.scope_store='全部'
 store=filters[0].selectbox('門市',stores,key='scope_store',help='可輸入編號搜尋；原始資料確認後即可選擇，無須等待模型訓練。')
