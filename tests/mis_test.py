@@ -45,7 +45,7 @@ class MISTests(unittest.TestCase):
         badges=[a for a in fig.layout.annotations if a.text.startswith('MIS')]
         self.assertTrue(all(a.y==1 and a.yshift>0 and a.yanchor=='bottom' for a in badges))
         self.assertEqual(sum('━ 實際值' in a.text for a in fig.layout.annotations),12)
-        self.assertTrue(all(getattr(fig.layout,'yaxis'+(str(i) if i>1 else '')).range==(0,120_000_000)
+        self.assertTrue(all(getattr(fig.layout,'yaxis'+(str(i) if i>1 else '')).range==(0,80_000)
                             for i in range(1,13)))
         for alpha in [.1,.2,.3,.4]:
             chart=matrix(fixture(alpha))
@@ -74,7 +74,7 @@ class MISTests(unittest.TestCase):
         self.assertEqual(len([a for a in chart.layout.annotations if '━ 實際值' in a.text]),4)
         self.assertFalse(any('STL + HW' in (trace.name or '') or 'LSTM' in (trace.name or '')
                              for trace in chart.data))
-        self.assertTrue(all(getattr(chart.layout,'yaxis'+(str(i) if i>1 else '')).range==(0,120_000_000)
+        self.assertTrue(all(getattr(chart.layout,'yaxis'+(str(i) if i>1 else '')).range==(0,80_000)
                             for i in range(1,5)))
         focused=matrix(filter_scope(fixture(),store=1,dept=1),groups=['X'],models=('LGBM',))
         self.assertEqual(len([a for a in focused.layout.annotations if a.text.startswith('MIS')]),1)

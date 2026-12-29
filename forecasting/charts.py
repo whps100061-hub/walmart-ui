@@ -9,7 +9,7 @@ from forecasting.theme import INK,MUTED,LINE,PAPER,MODEL_COLORS,HOLIDAY
 GROUPS=['整體','X','Y','Z']
 COLORS=MODEL_COLORS
 BANDS={'HW':'rgba(40,104,168,.27)','LGBM':'rgba(184,117,40,.27)','LSTM':'rgba(8,127,121,.27)'}
-OVERVIEW_Y_MAX=120_000_000
+OVERVIEW_Y_MAX=80_000
 SERIES_Y_MAX=80_000
 
 
@@ -28,8 +28,8 @@ def training_history(frame,cutoff):
 def weekly(frame,model):
     columns=interval_columns(model,frame_alpha(frame))
     groups=frame.groupby('Date',sort=True)
-    result=groups[columns].sum(min_count=1)
-    result['Weekly_Sales']=groups.Weekly_Sales.agg(lambda x:x.sum() if x.notna().all() else float('nan'))
+    result=groups[columns].mean()
+    result['Weekly_Sales']=groups.Weekly_Sales.agg(lambda x:x.mean() if x.notna().all() else float('nan'))
     result['IsHoliday']=groups.IsHoliday.max()
     return result.reset_index()
 
@@ -44,7 +44,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         raise ValueError('圖表模型必須為 HW、LGBM 或 LSTM，且不可重複。')
     model_count=len(shown_models)
     fig=make_subplots(rows=len(shown_groups),cols=model_count,shared_yaxes='rows',horizontal_spacing=.038,
-        vertical_spacing=.105 if len(shown_groups)>1 else 0,column_titles=[MODELS[model] for model in shown_models])
+        vertical_spacing=.14 if len(shown_groups)>1 else 0,column_titles=[MODELS[model] for model in shown_models])
     for title,model in zip(fig.layout.annotations,shown_models):
         title.update(yshift=43,font={'size':17,'color':COLORS[model],'family':'Noto Sans TC, Microsoft JhengHei, sans-serif'})
     frame=predictions.copy()
@@ -107,7 +107,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
             if history is not None and not history.empty:
                 past=history[(history.Date<start)&(history.XYZ.eq(group) if group!='整體' else True)]
                 if not past.empty:
-                    past=past.groupby('Date').Weekly_Sales.agg(lambda x:x.sum() if x.notna().all() else float('nan')).tail(history_weeks).reset_index()
+                    past=past.groupby('Date').Weekly_Sales.agg(lambda x:x.mean() if x.notna().all() else float('nan')).tail(history_weeks).reset_index()
                     actual=pd.concat([past,actual])
             fig.add_trace(go.Scatter(x=actual.Date,y=actual.Weekly_Sales,mode='lines',connectgaps=False,line={'color':INK,'width':1.9},name='實績',showlegend=False,
                 hovertemplate='%{x}<br>實際值 $%{y:,.2f}<extra></extra>'),**common)
@@ -115,15 +115,11 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
             fig.add_trace(go.Scatter(x=holidays.Date,y=holidays[f'P50_{model}'],mode='markers',marker={'color':HOLIDAY,'size':7,'symbol':'diamond'},name='節慶',showlegend=False,
                 hovertemplate='%{x}<br>節慶週 P50 %{y:,.2f}<extra></extra>'),**common)
             fig.add_vline(x=data.Date.iloc[0],line_dash='dot',line_color='#7891A3',line_width=1,**common)
-    fig.update_layout(height=max(height,340 if len(shown_groups)==1 else 720),margin={'l':76,'r':12,'t':78,'b':18},paper_bgcolor=PAPER,plot_bgcolor=PAPER,
+    fig.update_layout(height=max(height,260 if len(shown_groups)==1 else 640),margin={'l':76,'r':12,'t':78,'b':18},paper_bgcolor=PAPER,plot_bgcolor=PAPER,
         hovermode='x unified',font={'family':'Noto Sans TC, Microsoft JhengHei, sans-serif','size':12,'color':INK},
         hoverlabel={'bgcolor':PAPER,'font_size':13,'font_color':INK},uirevision='matrix')
     fig.update_xaxes(type='date',tickformat='%y/%m',nticks=3,showgrid=False,tickfont={'size':11,'color':MUTED})
     fig.update_yaxes(nticks=3,tickformat='~s',gridcolor=LINE,zeroline=False,tickfont={'size':11,'color':MUTED})
-    if len(shown_groups)==len(GROUPS):
-        fig.update_yaxes(range=[0,OVERVIEW_Y_MAX],tickmode='array',
-            tickvals=[0,60_000_000,OVERVIEW_Y_MAX],ticktext=['0','60M','120M'])
-    else:
-        fig.update_yaxes(range=[0,SERIES_Y_MAX],tickmode='array',
+    fig.update_yaxes(range=[0,SERIES_Y_MAX],tickmode='array',
             tickvals=[0,40_000,SERIES_Y_MAX],ticktext=['0','40K','80K'])
     return fig
