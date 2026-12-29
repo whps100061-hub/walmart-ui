@@ -21,7 +21,7 @@ from forecasting.decision_ui import render_xyz,render_performance,render_choice,
 from forecasting.decision import performance_table
 from forecasting.config import normalize_config
 
-st.set_page_config(page_title='Walmart｜LightGBM 決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
+st.set_page_config(page_title='零售管理決策支援面板｜Walmart',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
 apply_theme(st)
 
 
@@ -102,7 +102,7 @@ if st.session_state.main_alpha not in PUBLIC_ALPHAS:st.session_state.main_alpha=
 options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else prepared_levels()
 intro,level_control=st.columns([2.8,1.2],vertical_alignment='bottom')
 with intro:
-    heading(st,'Walmart 決策預測面板','以 LightGBM 區間預測支援門市與部門決策；三模型比較另設專頁。')
+    heading(st,'零售管理決策支援面板','以 LightGBM 區間預測支援門市與部門決策；三模型比較另設專頁。')
 with level_control:
     alpha=st.select_slider('alpha',options=list(PUBLIC_ALPHAS),key='main_alpha',
                     help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
@@ -285,10 +285,7 @@ def decision_page():
                if not decision_scores.empty else decision_scores)
         if not score.empty:
             row=score.iloc[0]
-            metrics=st.columns(3)
-            metrics[0].metric('LightGBM · MIS',f'${row.MIS:,.2f}' if pd.notna(row.MIS) else '—')
-            metrics[1].metric('P50 · MAE',f'${row.MAE:,.2f}' if pd.notna(row.MAE) else '—')
-            metrics[2].metric('P50 · MAPE',f'{row.MAPE:.1%}' if pd.notna(row.MAPE) else '—')
+            st.metric('LightGBM · MIS',f'${row.MIS:,.2f}' if pd.notna(row.MIS) else '—')
     tabs=st.tabs(['單一門市／部門預測' if single_series else 'LightGBM 區間總覽','XYZ 需求分析',
                   '資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較','庫存決策延伸'])
     with tabs[0]:forecast_chart(('LGBM',),'lightgbm_forecast')
