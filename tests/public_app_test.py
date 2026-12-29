@@ -21,6 +21,7 @@ class PublicAppTests(unittest.TestCase):
         self.assertGreaterEqual(len(app.get('plotly_chart')), 2)
         self.assertTrue(any('LightGBM 決策主頁' in item.value for item in app.subheader))
         self.assertEqual([item.label for item in app.metric], ['LightGBM · MIS'])
+        self.assertEqual(app.metric[0].value, '$7,806.79')
         self.assertTrue(any('零售管理決策支援面板' in item.value for item in app.markdown))
 
         alpha = next(item for item in app.select_slider if item.label == 'alpha')

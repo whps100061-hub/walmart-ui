@@ -16,7 +16,7 @@ from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compa
 from forecasting.presentation import remember,available_results,select_result
 from forecasting.intervals import PUBLIC_ALPHAS
 from forecasting.prepared import levels as prepared_levels, load as load_prepared
-from forecasting.archive_results import ARCHIVE as COLAB_ARCHIVE
+from forecasting.archive_results import ARCHIVE as COLAB_ARCHIVE, load as load_colab_archive
 from forecasting.theme import apply_theme,heading,coverage_strip
 from forecasting.decision_ui import render_xyz,render_performance,render_choice,render_inventory_limit,render_weekly_detail
 from forecasting.decision import performance_table
@@ -31,7 +31,12 @@ def training_lock():return threading.Lock()
 
 
 @st.cache_resource(max_entries=1,show_spinner='載入已訓練預測結果…')
-def prepared_result(alpha,history_revision):return load_prepared(alpha)
+def prepared_result(alpha,history_revision):
+    if alpha == .2:
+        return load_colab_archive()
+    bundle=load_prepared(alpha)
+    bundle['source_label']=f'本機既有 alpha={alpha:g} 訓練結果'
+    return bundle
 
 
 def allowed_to_train():
@@ -148,7 +153,7 @@ remember(runs,base_bundle)
 options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else {}
 bundle=select_result(options,alpha)
 if source_mode=='專題已訓練結果' and alpha in prepared_levels():
-    bundle=prepared_result(alpha,'colab-archive-20261229')
+    bundle=prepared_result(alpha,'colab-archive-20261229-v2')
     base_bundle=bundle
 if base_bundle:
     st.session_state.alpha_source_id=id(base_bundle)
