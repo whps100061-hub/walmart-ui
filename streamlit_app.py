@@ -9,6 +9,11 @@ import uuid
 from dataclasses import replace
 import pandas as pd
 import streamlit as st
+from forecasting import charts
+from importlib import reload
+
+if charts.SERIES_Y_MAX != 80_000:
+    reload(charts)
 from forecasting.charts import matrix,filter_scope,training_history
 from forecasting.controls import parameter_form
 from forecasting.data_io import read_table,to_table,role,load_result
