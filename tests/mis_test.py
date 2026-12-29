@@ -68,5 +68,17 @@ class MISTests(unittest.TestCase):
         empty=fixture();empty['Weekly_Sales']=np.nan
         self.assertTrue(all(a.text=='MIS — 無法評估' for a in matrix(empty).layout.annotations if a.text.startswith('MIS')))
 
+    def test_lightgbm_decision_chart_uses_only_its_model_column(self):
+        chart=matrix(fixture(),models=('LGBM',))
+        self.assertEqual(len([a for a in chart.layout.annotations if a.text.startswith('MIS')]),4)
+        self.assertEqual(len([a for a in chart.layout.annotations if '━ 實際值' in a.text]),4)
+        self.assertFalse(any('STL + HW' in (trace.name or '') or 'LSTM' in (trace.name or '')
+                             for trace in chart.data))
+        self.assertTrue(all(getattr(chart.layout,'yaxis'+(str(i) if i>1 else '')).range==(0,120_000_000)
+                            for i in range(1,5)))
+        focused=matrix(filter_scope(fixture(),store=1,dept=1),groups=['X'],models=('LGBM',))
+        self.assertEqual(len([a for a in focused.layout.annotations if a.text.startswith('MIS')]),1)
+        self.assertEqual(focused.layout.yaxis.range,(0,120_000))
+
 
 if __name__=='__main__':unittest.main()

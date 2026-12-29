@@ -1,4 +1,4 @@
-"""One 4×3 figure keeps all 12 panels visible, with a common time window and row scale."""
+"""Band charts for the LightGBM decision page and three-model comparison."""
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -34,14 +34,18 @@ def weekly(frame,model):
     return result.reset_index()
 
 
-def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=720,groups=None):
-    """Show the 12-panel overview or only the selected Store/Dept's XYZ row."""
+def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=720,groups=None,models=None):
+    """Show selected model columns and scope rows on a common time window."""
     shown_groups=list(GROUPS if groups is None else groups)
     if not shown_groups or any(group not in GROUPS for group in shown_groups):
         raise ValueError('圖表分群必須為整體、X、Y 或 Z。')
-    fig=make_subplots(rows=len(shown_groups),cols=3,shared_yaxes='rows',horizontal_spacing=.038,
-        vertical_spacing=.105 if len(shown_groups)>1 else 0,column_titles=list(MODELS.values()))
-    for title,model in zip(fig.layout.annotations,MODELS):
+    shown_models=list(MODELS if models is None else models)
+    if not shown_models or len(set(shown_models))!=len(shown_models) or any(model not in MODELS for model in shown_models):
+        raise ValueError('圖表模型必須為 HW、LGBM 或 LSTM，且不可重複。')
+    model_count=len(shown_models)
+    fig=make_subplots(rows=len(shown_groups),cols=model_count,shared_yaxes='rows',horizontal_spacing=.038,
+        vertical_spacing=.105 if len(shown_groups)>1 else 0,column_titles=[MODELS[model] for model in shown_models])
+    for title,model in zip(fig.layout.annotations,shown_models):
         title.update(yshift=43,font={'size':17,'color':COLORS[model],'family':'Noto Sans TC, Microsoft JhengHei, sans-serif'})
     frame=predictions.copy()
     alpha=frame_alpha(frame) if not frame.empty else .2
@@ -52,7 +56,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         frame=frame[frame.Date.isin(target_dates)]
     scores=mis_table(frame)
     for row,group in enumerate(shown_groups,1):
-        axis_name='yaxis'+('' if row==1 else str((row-1)*3+1))
+        axis_name='yaxis'+('' if row==1 else str((row-1)*model_count+1))
         domain=fig.layout[axis_name].domain
         fig.add_annotation(x=0,xshift=-14,y=sum(domain)/2,xref='paper',yref='paper',text=f'<b>{group}</b>',
                            xanchor='right',showarrow=False,bgcolor='#E5EDF3',borderpad=6,
@@ -60,9 +64,10 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         row_scores=scores[scores['分群'].eq(group)] if not scores.empty else scores
         valid_scores=row_scores.dropna(subset=['MIS']) if not row_scores.empty else row_scores
         best=valid_scores.loc[valid_scores.MIS.idxmin(),'模型'] if not valid_scores.empty else None
-        for col,(model,label) in enumerate(MODELS.items(),1):
+        for col,model in enumerate(shown_models,1):
+            label=MODELS[model]
             sample=frame if group=='整體' or frame.empty else frame[frame.XYZ==group]
-            axis=(row-1)*3+col;suffix='' if axis==1 else str(axis)
+            axis=(row-1)*model_count+col;suffix='' if axis==1 else str(axis)
             score=scores[(scores['分群']==group)&(scores['模型']==model)] if not scores.empty else scores
             metric=score.iloc[0] if not score.empty else None
             text=(f'MIS ${metric["MIS"]:,.2f} · n={int(metric["MIS共同樣本數"]):,}'

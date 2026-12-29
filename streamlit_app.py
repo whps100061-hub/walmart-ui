@@ -21,7 +21,7 @@ from forecasting.decision_ui import render_xyz,render_performance,render_choice,
 from forecasting.decision import performance_table
 from forecasting.config import normalize_config
 
-st.set_page_config(page_title='Walmart｜三模型決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
+st.set_page_config(page_title='Walmart｜LightGBM 決策面板',page_icon='📊',layout='wide',initial_sidebar_state='collapsed')
 apply_theme(st)
 
 
@@ -102,7 +102,7 @@ if st.session_state.main_alpha not in PUBLIC_ALPHAS:st.session_state.main_alpha=
 options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else prepared_levels()
 intro,level_control=st.columns([2.8,1.2],vertical_alignment='bottom')
 with intro:
-    heading(st,'Walmart 決策預測面板','比較整體與 X／Y／Z 分群的三模型預測區間，依門市與部門查詢。')
+    heading(st,'Walmart 決策預測面板','以 LightGBM 區間預測支援門市與部門決策；三模型比較另設專頁。')
 with level_control:
     alpha=st.select_slider('alpha',options=list(PUBLIC_ALPHAS),key='main_alpha',
                     help='調整後立即顯示相同資料與模型參數的已備妥結果，不會觸發訓練。')
@@ -191,14 +191,12 @@ if bundle.get('prepared'):
 display_dates=[d for d in dates if d>=start][:weeks]
 exported=selected[selected.Date.isin(display_dates)] if not selected.empty else selected
 decision_scores=performance_table(exported)
-if catalog.empty:st.info('請先確認原始資料或載入預測結果，門市／部門選單才會有可查詢編號。')
-if not selected.empty:
-    result_alpha=frame_alpha(selected)
-    summary=coverage_table(exported)
-    coverage_strip(st,result_alpha,summary)
-tabs=st.tabs(['單一門市／部門預測' if single_series else '12 圖預測總覽','XYZ 需求分析','模型績效','模型選擇',
-              '資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較','庫存決策延伸'])
-with tabs[0]:
+if catalog.empty:
+    st.info('請先確認原始資料或載入預測結果，門市／部門選單才會有可查詢編號。')
+
+
+def forecast_chart(models, key):
+    """Use the same source data and window on both decision pages."""
     if selected.empty and single_series:
         st.info('此門市／部門尚無預測結果。可載入模型輸出或開始三模型訓練。')
     elif single_series and selected.XYZ.nunique()!=1:
@@ -207,36 +205,34 @@ with tabs[0]:
         groups=[selected.XYZ.iloc[0]] if single_series else None
         if single_series:
             st.subheader(f'門市 {store}・部門 {dept}｜{groups[0]} 類')
-            st.caption('僅顯示此門市／部門的 STL + HW、LightGBM、LSTM 區間預測；整體與其他 XYZ 類別已隱藏。')
-        st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,weeks,history_weeks,
-                               (390 if density=='標準檢視' else 560) if single_series else (720 if density=='標準檢視' else 960),
-                               groups=groups),width='stretch',theme=None,
-                        config={'displaylogo':False,'scrollZoom':False},key='forecast_matrix')
+            st.caption('僅顯示此門市／部門的區間預測；整體與其他 XYZ 類別已隱藏。')
+        graph_height=((390 if density=='標準檢視' else 560) if single_series
+                      else (960 if len(models)==1 and density=='標準檢視' else 1200 if len(models)==1
+                            else 720 if density=='標準檢視' else 960))
+        st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,
+                               weeks,history_weeks,graph_height,groups=groups,models=models),
+                        width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':False},key=key)
         st.caption('單一門市／部門縱軸固定 0–120K（千美元）；超出刻度的數值仍保留於逐週表。' if single_series
-                   else '12 圖總覽縱軸統一為 0–120M（百萬美元）。')
-    if selected.empty:st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
+                   else '整體與 XYZ 縱軸統一為 0–120M（百萬美元）。')
+    if selected.empty:
+        st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
         labels='、'.join(sorted(selected.XYZ.unique()))
-        st.caption(f'來源：{"專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果")}｜分類：{labels}｜同列三模型共用刻度。'+
+        st.caption(f'來源：{"專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果")}｜分類：{labels}。'+
                    ('' if single_series else '跨時序分位數加總僅為參考範圍，非校準後總需求區間。'))
-        st.caption('每圖 MIS 使用該範圍三模型共同有效的逐筆樣本；同一 alpha 下越低越好。實線＝實績，彩線＝P50，陰影＝區間，◆＝節慶。')
+        st.caption('每圖 MIS 使用三模型共同有效的逐筆樣本；同一 alpha 下越低越好。實線＝實績，彩線＝P50，陰影＝區間，◆＝節慶。')
         if store is not None and dept is not None and 'XYZ_Fallback' in selected and selected.XYZ_Fallback.any():
             st.caption('此部門為低均值時序，依原程式回填 X，並非通過 CV 門檻的穩定需求判定。')
-        if store is not None and dept is not None:
+        if single_series:
             with st.expander('查詢單一門市／部門的逐週分位數'):
-                render_weekly_detail(st,exported)
+                render_weekly_detail(st,exported,models=models)
     used=bundle.get('audit',{}).get('config')
-    if used and not bundle.get('prepared') and json.dumps(used,sort_keys=True)!=json.dumps(config.to_dict(),sort_keys=True):st.caption('目前圖表使用上次訓練參數；新設定須按「開始三模型訓練」才會更新結果。')
-with tabs[1]:
-    render_xyz(st,selected,training_past)
-with tabs[2]:
-    render_performance(st,decision_scores)
-with tabs[3]:
-    render_choice(st,decision_scores)
-with tabs[4]:
+    if used and not bundle.get('prepared') and json.dumps(used,sort_keys=True)!=json.dumps(config.to_dict(),sort_keys=True):
+        st.caption('目前圖表使用上次訓練參數；新設定須按「開始三模型訓練」才會更新結果。')
+
+
+def render_export():
     if not selected.empty:
-        display_dates=[d for d in dates if d>=start][:weeks]
-        exported=selected[selected.Date.isin(display_dates)]
         st.download_button('下載所選門市／部門預測 CSV',exported.to_csv(index=False).encode('utf-8-sig'),
                            f'forecast_store-{store or "all"}_dept-{dept or "all"}.csv','text/csv')
         if not bundle.get('prepared'):
@@ -245,13 +241,17 @@ with tabs[4]:
         st.dataframe(exported,hide_index=True,width='stretch')
     pending=bundle.get('pending_targets',[])
     if pending:st.info(f'已保留 {len(pending):,} 筆 test 待預測資料；圖表不包含這些資料的未來預測。')
-with tabs[5]:
+
+
+def render_audit():
     st.write('多檔匯入 → 預處理 → 特徵分析 → XYZ → STL＋HW／LightGBM／LSTM → 共同樣本區間圖')
     st.caption('XYZ 沿用全期間 CV 的 40／70 百分位。LightGBM 使用固定 19 欄；LSTM 使用 XGBoost 篩選清單。HW 為固定起點多步，其餘逐週使用已知歷史。')
     if bundle.get('importance'):st.dataframe(pd.DataFrame(bundle['importance']),hide_index=True)
     if bundle.get('audit'):st.json(bundle['audit'])
     else:st.info('尚未載入訓練稽核；已匯入 CSV 的結果不會被假定為目前參數所產生。')
-with tabs[6]:
+
+
+def render_alpha():
     st.caption('alpha 為雙尾總機率，名目預測區間水準＝1−alpha。覆蓋率以逐筆門市／部門／週的實績落在上下界內的比例計算，套用上方門市、部門與日期篩選；不是加總圖帶的覆蓋率。')
     metrics=coverage_table(exported)
     st.caption('MIS 同時考慮區間寬度與落在區間外的懲罰。非有限值不納入共同樣本；交叉端點按輸入原值計分，筆數列於表中。')
@@ -275,5 +275,43 @@ with tabs[6]:
         st.download_button('下載 alpha 比較 CSV',compared.to_csv(index=False).encode('utf-8-sig'),'alpha_comparison.csv','text/csv')
     else:st.info('累積至少兩個相同資料與參數、不同 alpha 的結果後，會顯示覆蓋率比較圖。')
     st.caption('名目水準不保證實際覆蓋率；請同時看區間寬度。HW 仍沿用最終 Notebook 的標準差倍率 2；調整 alpha 不等同重新校準。其他 alpha 沿用最終樹數上限，尚未重新最佳化。')
-with tabs[7]:
-    render_inventory_limit(st)
+
+
+def decision_page():
+    st.subheader('LightGBM 決策主頁')
+    if not selected.empty:
+        coverage_strip(st,frame_alpha(selected),coverage_table(exported),models=('LGBM',))
+        score=(decision_scores[(decision_scores['分群']=='整體')&(decision_scores['模型']=='LGBM')]
+               if not decision_scores.empty else decision_scores)
+        if not score.empty:
+            row=score.iloc[0]
+            metrics=st.columns(3)
+            metrics[0].metric('LightGBM · MIS',f'${row.MIS:,.2f}' if pd.notna(row.MIS) else '—')
+            metrics[1].metric('P50 · MAE',f'${row.MAE:,.2f}' if pd.notna(row.MAE) else '—')
+            metrics[2].metric('P50 · MAPE',f'{row.MAPE:.1%}' if pd.notna(row.MAPE) else '—')
+    tabs=st.tabs(['單一門市／部門預測' if single_series else 'LightGBM 區間總覽','XYZ 需求分析',
+                  '資料與匯出','特徵與模型稽核','覆蓋率與 alpha 比較','庫存決策延伸'])
+    with tabs[0]:forecast_chart(('LGBM',),'lightgbm_forecast')
+    with tabs[1]:render_xyz(st,selected,training_past)
+    with tabs[2]:render_export()
+    with tabs[3]:render_audit()
+    with tabs[4]:render_alpha()
+    with tabs[5]:render_inventory_limit(st)
+
+
+def comparison_page():
+    st.subheader('三模型對比')
+    st.caption('STL + HW、LightGBM、LSTM 使用相同門市、部門、alpha 與測試週範圍。')
+    if not selected.empty:
+        coverage_strip(st,frame_alpha(selected),coverage_table(exported))
+    tabs=st.tabs(['單一門市／部門三模型' if single_series else '12 圖三模型總覽','模型績效','模型選擇'])
+    with tabs[0]:forecast_chart(('HW','LGBM','LSTM'),'comparison_forecast')
+    with tabs[1]:render_performance(st,decision_scores)
+    with tabs[2]:render_choice(st,decision_scores)
+
+
+page=st.navigation([
+    st.Page(decision_page,title='LightGBM 決策主頁',url_path='',default=True),
+    st.Page(comparison_page,title='三模型對比',url_path='comparison'),
+],position='top')
+page.run()
