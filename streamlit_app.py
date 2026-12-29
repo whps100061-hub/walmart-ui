@@ -12,7 +12,7 @@ import streamlit as st
 from forecasting import charts, theme
 from importlib import reload
 
-if not getattr(charts, 'OVERVIEW_Y_MAX', False):
+if getattr(charts, 'OVERVIEW_Y_MAX', None) != 100_000_000:
     reload(charts)
 if not hasattr(theme, 'COVERAGE_SCOPE'):
     reload(theme)
