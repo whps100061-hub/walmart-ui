@@ -16,7 +16,9 @@ GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（85
 
 2026-11-28：已套用使用者最終 Notebook 的三模型參數與雙層 512 單元 LSTM。參數對照、安裝、回歸測試、正式資料完整訓練及 UI 驗收請見 [完整測試步驟](docs/final-parameters-testing.md)。
 
-專案主入口為 Python + Streamlit。未指定單一門市與部門時，首頁顯示 4 × 3 帶狀圖矩陣；上方三欄是 STL + HW、LightGBM、LSTM，左側四列是整體、X、Y、Z。同時指定門市與部門後，首頁只顯示該序列所屬 XYZ 類別的三模型圖，隱藏整體與其他類別。視覺樣式集中於 `forecasting/theme.py`；每圖保留 MIS、共同樣本數與實際值／預測值／區間圖例。
+專案主入口為 Python + Streamlit。預設「LightGBM 決策主頁」顯示整體與 X／Y／Z 的 LightGBM 區間圖，以及真實回測計算的覆蓋率、MIS、MAE、MAPE。頂端「三模型對比」是獨立頁面，保留 STL + HW、LightGBM、LSTM 的 4 × 3 帶狀圖與模型績效、選擇功能。兩頁共用資料來源、alpha、門市與部門篩選；同時指定門市和部門時，只顯示該序列所屬 XYZ 類別的圖。每圖保留 MIS、共同樣本數與實際值／預測值／區間圖例。
+
+視覺樣式集中於 `forecasting/theme.py`，參考 [shadcn/ui](https://github.com/shadcn-ui/ui) 的卡片、邊界與控制項層次，以及 [React Bits](https://github.com/DavidHDev/react-bits) 的輕量動態呈現。為維持現有 Python／Streamlit 專案與部署方式，這一版以原生 CSS 實作相應視覺效果，沒有直接載入 React 元件或另設 Node 服務；動畫支援系統「減少動態效果」設定。
 
 決策導覽增加 XYZ 需求分析、模型績效、模型選擇與庫存決策延伸。XYZ 占比按不同門市／部門序列計算，沿用正式分類；未附 CV 時不重新分群。MAE 與 MAPE 依目前篩選的真實回測實績與三模型 P50 計算，三模型共用有效逐筆樣本；MAPE 排除實績為零的列並顯示分母樣本數。模型選擇依使用者指定的 MAE、MAPE、名目覆蓋率差距或 MIS 排序，僅稱「較具優勢」，不宣稱庫存成本最適。現有預測單位為週銷售金額，庫存頁不輸出虛構補貨件數；需另有 SKU 銷量、價格、庫存與前置時間資料。
 
@@ -38,7 +40,7 @@ Windows 請使用已安裝依賴的 Python 環境執行 `python run_ui.py`。公
 1. 開啟統一介面即可查看四組正式結果；展示時調整主畫面 alpha、門市與部門。要使用自己的資料，在主畫面「資料來源」選擇「自行匯入／訓練」，再於側欄匯入預測 CSV 或包含 history/audit 的完整 result.json；CSV 不包含的歷史與參數不會被假設已知。
 2. 若要訓練，在「多檔原始資料」同時選取 train、stores、features；test 可選填。支援 CSV、TSV、JSON、XLSX、XLS，30 檔／80 MB；Excel 可逐檔選工作表。
 3. 設定切分日期及模型參數，按「套用參數」，再按「開始三模型訓練」。更改表單不會自動重新訓練。舊結果保留原參數，介面提示目前圖表尚未套用新設定。
-4. 主畫面可選門市、部門、顯示起始週及週數；每列三模型共用 Y 刻度。陰影是 P10–P90，彩線是 P50，灰線是實績，菱形是節慶，虛直線為顯示的預測起點。
+4. 兩頁共用門市、部門和 alpha；自行匯入模式另可選顯示起始週及週數。預設頁先看 LightGBM，按頂端「三模型對比」再看 12 圖與績效。陰影是預測區間，彩線是 P50，深色線是實績，菱形是節慶，虛直線為測試起點。
 5. 「資料與匯出」下載目前門市／部門與顯示週的 CSV，或完整結果 JSON。完整 JSON 可在下次開啟重新匯入。
 6. 「特徵與模型稽核」查看特徵重要性、XYZ 門檻、實際生效參數、訓練輪數及分位交叉修正筆數。
 
@@ -57,7 +59,7 @@ Windows 請使用已安裝依賴的 Python 環境執行 `python run_ui.py`。公
 | forecasting/models/lightgbm.py | 原網格搜尋、手動參數、分位數訓練 |
 | forecasting/models/lstm.py | 原 LSTM 準備與模型，視窗／隱藏層／epochs 可調 |
 | forecasting/service.py | 模組協調、三模型共同樣本與結果套件 |
-| forecasting/charts.py | 4×3 帶狀圖矩陣、門市部門範圍與週彙總 |
+| forecasting/charts.py | LightGBM 單欄與三模型 4×3 帶狀圖、門市部門範圍與週彙總 |
 | tests/streamlit_test.py | 真實模型參數串接、12 格、匯入及 Streamlit 操作測試 |
 
 模型和圖表不依賴 Streamlit，UI 可獨立修改。新的訓練路徑直接呼叫 Python 函式，不再動態 exec Notebook 儲存格。
