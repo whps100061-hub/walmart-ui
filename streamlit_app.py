@@ -234,6 +234,8 @@ def forecast_chart(models, key):
                         width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':False},key=key)
         st.caption('單一門市／部門縱軸固定 0–80K（千美元）；超出刻度的數值仍保留於逐週表。' if single_series
                    else '整體與 XYZ 顯示每週銷售總額，縱軸為 0–100M（美元）。')
+    if bundle.get('prepared') and not single_series:
+        st.caption('整體實績涵蓋全店銷售紀錄。預測區間、MIS 與覆蓋率使用模型預測樣本。')
     if selected.empty:
         st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
