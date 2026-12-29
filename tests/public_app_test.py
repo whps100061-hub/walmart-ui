@@ -37,6 +37,8 @@ class PublicAppTests(unittest.TestCase):
         self.assertTrue(any('門市 31・部門 3' in item.value for item in app.subheader))
         next(item for item in app.selectbox if item.label == '門市').select(2).run(timeout=60)
         self.assertEqual(app.session_state['scope_dept'], 46)
+        self.assertTrue(any('整體實際覆蓋率' in item.value and '74.4%' in item.value
+                            for item in app.markdown))
         self.assertEqual(len(app.exception), 0)
         self.assertTrue(any('門市 2・部門 46' in item.value for item in app.subheader))
         next(item for item in app.selectbox if item.label == '門市').select(1).run(timeout=60)

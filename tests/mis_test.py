@@ -41,7 +41,7 @@ class MISTests(unittest.TestCase):
         fig=matrix(fixture(),weeks=1)
         labels=[a.text for a in fig.layout.annotations if a.text.startswith('MIS')]
         self.assertEqual(len(labels),12)
-        self.assertEqual(labels[0],'MIS $20.00 · n=2')
+        self.assertEqual(labels[0],'MIS $20.00 · n=2 · 覆蓋率 50.0%')
         badges=[a for a in fig.layout.annotations if a.text.startswith('MIS')]
         self.assertTrue(all(a.y==1 and a.yshift>0 and a.yanchor=='bottom' for a in badges))
         self.assertEqual(sum('━ 實際值' in a.text for a in fig.layout.annotations),12)
@@ -55,7 +55,7 @@ class MISTests(unittest.TestCase):
             self.assertTrue(any('區間上界' in (t.hovertemplate or '') for t in chart.data))
         fig=matrix(filter_scope(fixture(),store=1),weeks=1)
         labels=[a.text for a in fig.layout.annotations if a.text.startswith('MIS')]
-        self.assertEqual(labels[0],'MIS $10.00 · n=1')
+        self.assertEqual(labels[0],'MIS $10.00 · n=1 · 覆蓋率 100.0%')
         self.assertEqual(labels.count('MIS — 無法評估'),6)
         series=filter_scope(fixture(),store=1,dept=1)
         focused=matrix(series,groups=['X'])

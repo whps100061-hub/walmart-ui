@@ -3,13 +3,13 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from forecasting.data_io import MODELS
-from forecasting.intervals import columns as interval_columns,frame_alpha,quantiles,mis_table
+from forecasting.intervals import columns as interval_columns,frame_alpha,quantiles,coverage_table
 from forecasting.theme import INK,MUTED,LINE,PAPER,MODEL_COLORS,HOLIDAY
 
 GROUPS=['整體','X','Y','Z']
 COLORS=MODEL_COLORS
 BANDS={'HW':'rgba(40,104,168,.27)','LGBM':'rgba(184,117,40,.27)','LSTM':'rgba(8,127,121,.27)'}
-OVERVIEW_Y_MAX=80_000
+SHOW_COVERAGE=True
 SERIES_Y_MAX=80_000
 
 
@@ -54,7 +54,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         dates=sorted(frame.Date.unique());start=start or dates[0]
         target_dates=[d for d in dates if d>=start][:weeks]
         frame=frame[frame.Date.isin(target_dates)]
-    scores=mis_table(frame)
+    scores=coverage_table(frame)
     for row,group in enumerate(shown_groups,1):
         axis_name='yaxis'+('' if row==1 else str((row-1)*model_count+1))
         domain=fig.layout[axis_name].domain
@@ -72,6 +72,8 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
             metric=score.iloc[0] if not score.empty else None
             text=(f'MIS ${metric["MIS"]:,.2f} · n={int(metric["MIS共同樣本數"]):,}'
                   if metric is not None and pd.notna(metric['MIS']) else 'MIS — 無法評估')
+            if metric is not None:
+                text+=f' · 覆蓋率 {metric["實際覆蓋率"]:.1%}'
             fig.add_annotation(x=0,y=1,yshift=27,xref=f'x{suffix} domain',yref=f'y{suffix} domain',
                 xanchor='left',yanchor='bottom',text=text,showarrow=False,
                 bgcolor=PAPER,bordercolor=COLORS[model] if model==best else LINE,

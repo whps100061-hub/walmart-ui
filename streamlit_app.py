@@ -9,11 +9,13 @@ import uuid
 from dataclasses import replace
 import pandas as pd
 import streamlit as st
-from forecasting import charts
+from forecasting import charts, theme
 from importlib import reload
 
-if charts.OVERVIEW_Y_MAX != 80_000:
+if not getattr(charts, 'SHOW_COVERAGE', False):
     reload(charts)
+if not hasattr(theme, 'COVERAGE_SCOPE'):
+    reload(theme)
 from forecasting.charts import matrix,filter_scope,training_history
 from forecasting.controls import parameter_form
 from forecasting.data_io import read_table,to_table,role,load_result
@@ -307,7 +309,8 @@ def render_alpha():
 def decision_page():
     st.subheader('LightGBM 決策主頁')
     if not selected.empty:
-        coverage_strip(st,frame_alpha(selected),coverage_table(exported),models=('LGBM',))
+        overall=predictions[predictions.Date.isin(display_dates)]
+        coverage_strip(st,frame_alpha(overall),coverage_table(overall),models=('LGBM',),scope='整體')
         score=(decision_scores[(decision_scores['分群']=='整體')&(decision_scores['模型']=='LGBM')]
                if not decision_scores.empty else decision_scores)
         if not score.empty:

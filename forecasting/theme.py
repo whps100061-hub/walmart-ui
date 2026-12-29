@@ -64,7 +64,9 @@ def heading(st, title, description):
         f'<p>{escape(description)}</p></div>', unsafe_allow_html=True)
 
 
-def coverage_strip(st, alpha, metrics, models=None):
+COVERAGE_SCOPE = True
+
+def coverage_strip(st, alpha, metrics, models=None, scope="目前範圍"):
     """Compact score ledger; only observation-level coverage is shown here."""
     if metrics.empty:
         return
@@ -78,7 +80,7 @@ def coverage_strip(st, alpha, metrics, models=None):
         if row.empty:
             continue
         rate = float(row.iloc[0]['實際覆蓋率'])
-        cells.append(f'<div class="metric"><span>{escape(label)} · 實際覆蓋率</span>'
+        cells.append(f'<div class="metric"><span>{escape(label)} · {scope}實際覆蓋率</span>'
                      f'<strong style="color:{MODEL_COLORS[model]}">{rate:.1%}</strong>'
                      f'<small>逐筆門市／部門／週</small></div>')
     st.markdown('<div class="forecast-strip" role="group" aria-label="名目及實際覆蓋率">'
