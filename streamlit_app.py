@@ -223,7 +223,7 @@ def forecast_chart(models, key):
         st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,
                                weeks,history_weeks,graph_height,groups=groups,models=models),
                         width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':False},key=key)
-        st.caption('單一門市／部門縱軸固定 0–120K（千美元）；超出刻度的數值仍保留於逐週表。' if single_series
+        st.caption('單一門市／部門縱軸固定 0–80K（千美元）；超出刻度的數值仍保留於逐週表。' if single_series
                    else '整體與 XYZ 縱軸統一為 0–120M（百萬美元）。')
     if selected.empty:
         st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
