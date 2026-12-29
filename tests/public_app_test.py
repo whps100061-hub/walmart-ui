@@ -20,6 +20,8 @@ class PublicAppTests(unittest.TestCase):
         self.assertFalse(any(item.label == '開始三模型訓練' for item in app.button))
         self.assertGreaterEqual(len(app.get('plotly_chart')), 2)
         self.assertTrue(any('LightGBM 決策主頁' in item.value for item in app.subheader))
+        self.assertEqual([item.label for item in app.metric], ['LightGBM · MIS'])
+        self.assertTrue(any('零售管理決策支援面板' in item.value for item in app.markdown))
 
         alpha = next(item for item in app.select_slider if item.label == 'alpha')
         self.assertEqual(list(alpha.options), ['0.1', '0.2', '0.3', '0.4'])

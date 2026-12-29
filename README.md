@@ -16,7 +16,7 @@ GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（85
 
 2026-11-28：已套用使用者最終 Notebook 的三模型參數與雙層 512 單元 LSTM。參數對照、安裝、回歸測試、正式資料完整訓練及 UI 驗收請見 [完整測試步驟](docs/final-parameters-testing.md)。
 
-專案主入口為 Python + Streamlit。預設「LightGBM 決策主頁」顯示整體與 X／Y／Z 的 LightGBM 區間圖，以及真實回測計算的覆蓋率、MIS、MAE、MAPE。頂端「三模型對比」是獨立頁面，保留 STL + HW、LightGBM、LSTM 的 4 × 3 帶狀圖與模型績效、選擇功能。兩頁共用資料來源、alpha、門市與部門篩選；同時指定門市和部門時，只顯示該序列所屬 XYZ 類別的圖。每圖保留 MIS、共同樣本數與實際值／預測值／區間圖例。
+專案主入口為 Python + Streamlit，面板名稱為「零售管理決策支援面板」。預設「LightGBM 決策主頁」顯示整體與 X／Y／Z 的 LightGBM 區間圖，以及真實回測計算的覆蓋率與 MIS；主頁績效卡僅呈現 MIS。頂端「三模型對比」是獨立頁面，保留 STL + HW、LightGBM、LSTM 的 4 × 3 帶狀圖與模型績效、選擇功能。兩頁共用資料來源、alpha、門市與部門篩選；同時指定門市和部門時，只顯示該序列所屬 XYZ 類別的圖。每圖保留 MIS、共同樣本數與實際值／預測值／區間圖例。
 
 視覺樣式集中於 `forecasting/theme.py`，參考 [shadcn/ui](https://github.com/shadcn-ui/ui) 的卡片、邊界與控制項層次，以及 [React Bits](https://github.com/DavidHDev/react-bits) 的輕量動態呈現。為維持現有 Python／Streamlit 專案與部署方式，這一版以原生 CSS 實作相應視覺效果，沒有直接載入 React 元件或另設 Node 服務；動畫支援系統「減少動態效果」設定。
 

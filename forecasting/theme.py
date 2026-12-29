@@ -19,7 +19,7 @@ html, body, [data-testid="stApp"] {{font-family:'Noto Sans TC','Microsoft JhengH
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{gap:.62rem}}
 [data-testid="stSidebar"] {{background:#F8FAFC;border-right:1px solid {LINE}}}
 [data-testid="stPlotlyChart"] {{background:{PAPER};border:1px solid #CBD8E2;border-radius:18px;padding:.8rem;box-shadow:0 14px 36px rgba(24,48,71,.07)}}
-[data-testid="stMetric"] {{height:100%;background:{PAPER};border:1px solid {LINE};border-radius:14px;padding:.85rem 1rem;box-shadow:0 5px 18px rgba(24,48,71,.04);transition:transform .18s ease,box-shadow .18s ease}}
+[data-testid="stMetric"] {{height:100%;background:linear-gradient(100deg,{PAPER} 0%,#FFFBF4 100%);border:1px solid {LINE};border-left:4px solid #B87528;border-radius:14px;padding:.85rem 1rem;box-shadow:0 5px 18px rgba(24,48,71,.04);transition:transform .18s ease,box-shadow .18s ease}}
 [data-testid="stMetric"]:hover {{transform:translateY(-2px);box-shadow:0 12px 28px rgba(24,48,71,.1)}}
 [data-testid="stMetricLabel"] {{color:{MUTED};font-weight:650}}
 [data-testid="stMetricValue"] {{font-size:1.38rem;color:{INK};font-weight:750;letter-spacing:-.035em}}
