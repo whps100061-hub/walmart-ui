@@ -22,7 +22,7 @@ GPU 執行：獨立 `.venv-gpu` 執行 `python run_ui.py --gpu --port 8502`（85
 
 決策導覽增加 XYZ 需求分析、模型績效、模型選擇與庫存決策延伸。XYZ 占比按不同門市／部門序列計算，沿用正式分類；未附 CV 時不重新分群。MAE 與 MAPE 依目前篩選的真實回測實績與三模型 P50 計算，三模型共用有效逐筆樣本；MAPE 排除實績為零的列並顯示分母樣本數。模型選擇依使用者指定的 MAE、MAPE、名目覆蓋率差距或 MIS 排序，僅稱「較具優勢」，不宣稱庫存成本最適。現有預測單位為週銷售金額，庫存頁不輸出虛構補貨件數；需另有 SKU 銷量、價格、庫存與前置時間資料。
 
-正式展示使用 `public_app/data` 中實際訓練的四組結果，不載入示範資料。自行匯入模式尚未匯入結果時，12 格保留等待資料提示；空分類或缺少模型也清楚標示，不補造曲線。
+正式展示在 alpha=0.2 使用使用者提供的兩份 Colab 壓縮檔逐筆三模型結果；主頁、三模型對比與 MIS 都以該預測 CSV 為準。壓縮檔缺少的 alpha=0.1、0.3、0.4 才使用本機既有結果，畫面標示來源，不把兩批模型輸出視為同批跨 alpha 比較。訓練期 91 週歷史實績由本機資料補入，已核對壓縮檔 153,803 筆測試實績與 XYZ。詳見 [Colab 壓縮檔展示來源](docs/colab-archive-demo.md)。自行匯入模式尚未匯入結果時，圖表保留等待資料提示，不補造曲線。
 
 ## 啟動
 
@@ -60,6 +60,8 @@ Windows 請使用已安裝依賴的 Python 環境執行 `python run_ui.py`。公
 | forecasting/models/lstm.py | 原 LSTM 準備與模型，視窗／隱藏層／epochs 可調 |
 | forecasting/service.py | 模組協調、三模型共同樣本與結果套件 |
 | forecasting/charts.py | LightGBM 單欄與三模型 4×3 帶狀圖、門市部門範圍與週彙總 |
+| forecasting/archive_results.py | 核對兩份 Colab 壓縮檔、產生展示套件及保留來源資訊 |
+| scripts/import_colab_archives.py | 重新匯入兩份壓縮檔，生成 alpha=0.2 的展示套件 |
 | tests/streamlit_test.py | 真實模型參數串接、12 格、匯入及 Streamlit 操作測試 |
 
 模型和圖表不依賴 Streamlit，UI 可獨立修改。新的訓練路徑直接呼叫 Python 函式，不再動態 exec Notebook 儲存格。

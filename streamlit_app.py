@@ -16,6 +16,7 @@ from forecasting.intervals import scope_catalog,frame_alpha,coverage_table,compa
 from forecasting.presentation import remember,available_results,select_result
 from forecasting.intervals import PUBLIC_ALPHAS
 from forecasting.prepared import levels as prepared_levels, load as load_prepared
+from forecasting.archive_results import ARCHIVE as COLAB_ARCHIVE
 from forecasting.theme import apply_theme,heading,coverage_strip
 from forecasting.decision_ui import render_xyz,render_performance,render_choice,render_inventory_limit,render_weekly_detail
 from forecasting.decision import performance_table
@@ -45,12 +46,12 @@ def allowed_to_train():
 
 source_mode=st.radio('資料來源',['專題已訓練結果','自行匯入／訓練'],horizontal=True,
     index=1 if st.session_state.get('bundle') or st.session_state.get('tables') else 0,
-    help='展示模式讀取四組正式預訓練結果；自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
+    help='展示模式優先讀取 Colab 壓縮檔 alpha=0.2；其餘 alpha 使用本機既有結果。自行匯入模式保留多檔讀取、切分、模型參數與訓練。')
 training_mode=source_mode=='自行匯入／訓練'
 st.sidebar.title('資料與模型設定' if training_mode else '展示說明')
 st.sidebar.caption('V4.0 · Python / Streamlit')
 if not training_mode:
-    st.sidebar.caption('目前顯示正式四組結果；在主畫面切至「自行匯入／訓練」即可載入資料、調整參數並訓練。')
+    st.sidebar.caption('alpha=0.2 顯示 Colab 壓縮檔結果；其他水準顯示本機既有結果。切至「自行匯入／訓練」可載入資料、調整參數並訓練。')
 if training_mode:
   with st.sidebar.expander('匯入預測結果',expanded=False):
     result_file=st.file_uploader('三模型 CSV 或完整 result.json',type=['csv','tsv','json','xlsx','xls'],key='result_file')
@@ -147,12 +148,17 @@ remember(runs,base_bundle)
 options=available_results(runs,base_bundle) if source_mode=='自行匯入／訓練' else {}
 bundle=select_result(options,alpha)
 if source_mode=='專題已訓練結果' and alpha in prepared_levels():
-    bundle=prepared_result(alpha,'full-training-history-91')
+    bundle=prepared_result(alpha,'colab-archive-20261229')
     base_bundle=bundle
 if base_bundle:
     st.session_state.alpha_source_id=id(base_bundle)
 if not bundle and base_bundle.get('predictions'):
     st.info(f'alpha={alpha:g} 尚未備妥，因此不顯示其他水準的舊曲線。請選上方已備妥的 alpha 即時演示，或展開「準備即時演示所需的水準」。')
+if source_mode=='專題已訓練結果':
+    if bundle.get('archive_result'):
+        st.caption('目前來源：2026-12-29 Colab 壓縮檔三模型共同樣本預測（alpha=0.2）；訓練期 91 週實績由本機既有資料補入，測試期逐筆實績已核對一致。')
+    elif bundle:
+        st.warning(f'alpha={alpha:g}：壓縮檔未提供此水準，改用本機既有訓練結果。它與壓縮檔 alpha=0.2 的模型輸出不同，不視為同批跨 alpha 比較。')
 predictions=pd.DataFrame(bundle.get('predictions',[]))
 history=pd.DataFrame(bundle.get('history',[]))
 catalog=scope_catalog(pd.DataFrame(base_bundle.get('predictions',[])),pd.DataFrame(base_bundle.get('history',[])),tables)
@@ -218,9 +224,11 @@ def forecast_chart(models, key):
         st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
         labels='、'.join(sorted(selected.XYZ.unique()))
-        st.caption(f'來源：{"專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果")}｜分類：{labels}。'+
+        st.caption(f'來源：{bundle.get("source_label", "專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果"))}｜分類：{labels}。'+
                    ('' if single_series else '跨時序分位數加總僅為參考範圍，非校準後總需求區間。'))
         st.caption('每圖 MIS 使用三模型共同有效的逐筆樣本；同一 alpha 下越低越好。實線＝實績，彩線＝P50，陰影＝區間，◆＝節慶。')
+        if bundle.get('archive_result'):
+            st.caption('壓縮檔保留原始分位數：LightGBM 有 297 筆下界高於上界，MIS 依原始端點計算；XYZ 分群檔有 321 個序列缺少 CV，分類沿用預測檔標籤。')
         if store is not None and dept is not None and 'XYZ_Fallback' in selected and selected.XYZ_Fallback.any():
             st.caption('此部門為低均值時序，依原程式回填 X，並非通過 CV 門檻的穩定需求判定。')
         if single_series:
@@ -245,8 +253,14 @@ def render_export():
 
 def render_audit():
     st.write('多檔匯入 → 預處理 → 特徵分析 → XYZ → STL＋HW／LightGBM／LSTM → 共同樣本區間圖')
-    st.caption('XYZ 沿用全期間 CV 的 40／70 百分位。LightGBM 使用固定 19 欄；LSTM 使用 XGBoost 篩選清單。HW 為固定起點多步，其餘逐週使用已知歷史。')
+    if bundle.get('archive_result'):
+        st.caption('壓縮檔提供 XYZ 分類、部分 CV、特徵重要性及三模型輸出；未附完整前處理、模型參數與訓練紀錄，不能由輸出反推其實際設定。')
+    else:
+        st.caption('XYZ 沿用全期間 CV 的 40／70 百分位。LightGBM 使用固定 19 欄；LSTM 使用 XGBoost 篩選清單。HW 為固定起點多步，其餘逐週使用已知歷史。')
     if bundle.get('importance'):st.dataframe(pd.DataFrame(bundle['importance']),hide_index=True)
+    if bundle.get('archive_result'):
+        st.caption('下表直接取自 Colab 壓縮檔，為整個測試期的原始評估；上方隨門市、部門調整的數值由逐筆預測重新計算。')
+        st.dataframe(pd.DataFrame(bundle['published_evaluation']),hide_index=True,width='stretch')
     if bundle.get('audit'):st.json(bundle['audit'])
     else:st.info('尚未載入訓練稽核；已匯入 CSV 的結果不會被假定為目前參數所產生。')
 
@@ -274,7 +288,10 @@ def render_alpha():
         st.dataframe(compared,hide_index=True,width='stretch')
         st.download_button('下載 alpha 比較 CSV',compared.to_csv(index=False).encode('utf-8-sig'),'alpha_comparison.csv','text/csv')
     else:st.info('累積至少兩個相同資料與參數、不同 alpha 的結果後，會顯示覆蓋率比較圖。')
-    st.caption('名目水準不保證實際覆蓋率；請同時看區間寬度。HW 仍沿用最終 Notebook 的標準差倍率 2；調整 alpha 不等同重新校準。其他 alpha 沿用最終樹數上限，尚未重新最佳化。')
+    if bundle.get('archive_result'):
+        st.caption('壓縮檔僅有 alpha=0.2，未附完整訓練參數；切換其他 alpha 會使用本機既有結果，不能作為同批模型的跨 alpha 比較。')
+    else:
+        st.caption('名目水準不保證實際覆蓋率；請同時看區間寬度。HW 仍沿用最終 Notebook 的標準差倍率 2；調整 alpha 不等同重新校準。其他 alpha 沿用最終樹數上限，尚未重新最佳化。')
 
 
 def decision_page():
@@ -301,10 +318,20 @@ def comparison_page():
     st.caption('STL + HW、LightGBM、LSTM 使用相同門市、部門、alpha 與測試週範圍。')
     if not selected.empty:
         coverage_strip(st,frame_alpha(selected),coverage_table(exported))
-    tabs=st.tabs(['單一門市／部門三模型' if single_series else '12 圖三模型總覽','模型績效','模型選擇'])
+    labels=['單一門市／部門三模型' if single_series else '12 圖三模型總覽','模型績效','模型選擇']
+    if bundle.get('archive_result'):labels.append('Colab 原始輸出')
+    tabs=st.tabs(labels)
     with tabs[0]:forecast_chart(('HW','LGBM','LSTM'),'comparison_forecast')
     with tabs[1]:render_performance(st,decision_scores)
     with tabs[2]:render_choice(st,decision_scores)
+    if bundle.get('archive_result'):
+        with tabs[3]:
+            st.subheader('Colab 原始輸出')
+            st.caption('以下表格與圖片取自兩個壓縮檔；內容是完整 52 週整體與 XYZ 結果，不隨上方門市／部門篩選變動。MIS 由逐筆實績及原始區間在互動圖中重新計算。')
+            st.dataframe(pd.DataFrame(bundle['published_evaluation']),hide_index=True,width='stretch')
+            st.dataframe(pd.DataFrame(bundle['representatives']),hide_index=True,width='stretch')
+            for figure in bundle['source_figures']:
+                st.image(str(COLAB_ARCHIVE / figure['file']),caption=figure['title'],width='stretch')
 
 
 page=st.navigation([
