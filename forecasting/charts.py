@@ -9,7 +9,7 @@ from forecasting.theme import INK,MUTED,LINE,PAPER,MODEL_COLORS,HOLIDAY
 GROUPS=['整體','X','Y','Z']
 COLORS=MODEL_COLORS
 BANDS={'HW':'rgba(40,104,168,.27)','LGBM':'rgba(184,117,40,.27)','LSTM':'rgba(8,127,121,.27)'}
-SHARED_METRICS=True
+OVERVIEW_Y_MAX=100_000_000
 SERIES_Y_MAX=80_000
 
 
@@ -28,13 +28,13 @@ def training_history(frame,cutoff):
 def weekly(frame,model):
     columns=interval_columns(model,frame_alpha(frame))
     groups=frame.groupby('Date',sort=True)
-    result=groups[columns].mean()
-    result['Weekly_Sales']=groups.Weekly_Sales.agg(lambda x:x.mean() if x.notna().all() else float('nan'))
+    result=groups[columns].sum(min_count=1)
+    result['Weekly_Sales']=groups.Weekly_Sales.agg(lambda x:x.sum() if x.notna().all() else float('nan'))
     result['IsHoliday']=groups.IsHoliday.max()
     return result.reset_index()
 
 
-def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=720,groups=None,models=None,metrics=None):
+def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=720,groups=None,models=None,metrics=None,overall_actuals=None):
     """Show selected model columns and scope rows on a common time window."""
     shown_groups=list(GROUPS if groups is None else groups)
     if not shown_groups or any(group not in GROUPS for group in shown_groups):
@@ -109,8 +109,12 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
             if history is not None and not history.empty:
                 past=history[(history.Date<start)&(history.XYZ.eq(group) if group!='整體' else True)]
                 if not past.empty:
-                    past=past.groupby('Date').Weekly_Sales.agg(lambda x:x.mean() if x.notna().all() else float('nan')).tail(history_weeks).reset_index()
+                    past=past.groupby('Date').Weekly_Sales.agg(lambda x:x.sum() if x.notna().all() else float('nan')).tail(history_weeks).reset_index()
                     actual=pd.concat([past,actual])
+            if group=='整體' and overall_actuals is not None:
+                totals=overall_actuals.groupby('Date').Weekly_Sales.sum(min_count=1)
+                actual=actual.copy()
+                actual['Weekly_Sales']=actual.Date.map(totals).fillna(actual.Weekly_Sales)
             fig.add_trace(go.Scatter(x=actual.Date,y=actual.Weekly_Sales,mode='lines',connectgaps=False,line={'color':INK,'width':1.9},name='實績',showlegend=False,
                 hovertemplate='%{x}<br>實際值 $%{y:,.2f}<extra></extra>'),**common)
             holidays=data[data.IsHoliday.astype(bool)]
@@ -122,6 +126,10 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         hoverlabel={'bgcolor':PAPER,'font_size':13,'font_color':INK},uirevision='matrix')
     fig.update_xaxes(type='date',tickformat='%y/%m',nticks=3,showgrid=False,tickfont={'size':11,'color':MUTED})
     fig.update_yaxes(nticks=3,tickformat='~s',gridcolor=LINE,zeroline=False,tickfont={'size':11,'color':MUTED})
-    fig.update_yaxes(range=[0,SERIES_Y_MAX],tickmode='array',
+    if len(shown_groups)>1:
+        fig.update_yaxes(range=[0,OVERVIEW_Y_MAX],tickmode='array',
+            tickvals=[0,50_000_000,OVERVIEW_Y_MAX],ticktext=['0','50M','100M'])
+    else:
+        fig.update_yaxes(range=[0,SERIES_Y_MAX],tickmode='array',
             tickvals=[0,40_000,SERIES_Y_MAX],ticktext=['0','40K','80K'])
     return fig

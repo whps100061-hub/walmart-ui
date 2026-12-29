@@ -12,7 +12,7 @@ import streamlit as st
 from forecasting import charts, theme
 from importlib import reload
 
-if not getattr(charts, 'SHARED_METRICS', False):
+if not getattr(charts, 'OVERVIEW_Y_MAX', False):
     reload(charts)
 if not hasattr(theme, 'COVERAGE_SCOPE'):
     reload(theme)
@@ -229,16 +229,17 @@ def forecast_chart(models, key):
                       else (720 if len(models)==1 and density=='標準檢視' else 900 if len(models)==1
                             else 640 if density=='標準檢視' else 800))
         st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,
-                               weeks,history_weeks,graph_height,groups=groups,models=models,metrics=scope_metrics),
+                               weeks,history_weeks,graph_height,groups=groups,models=models,metrics=scope_metrics,
+                               overall_actuals=history if bundle.get('prepared') and not single_series else None),
                         width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':False},key=key)
         st.caption('單一門市／部門縱軸固定 0–80K（千美元）；超出刻度的數值仍保留於逐週表。' if single_series
-                   else '整體與 XYZ 顯示每週各門市／部門的平均銷售額，縱軸為 0–80K（美元）。')
+                   else '整體與 XYZ 顯示每週銷售總額，縱軸為 0–100M（美元）。')
     if selected.empty:
         st.caption('尚無預測結果。可載入模型輸出或開始三模型訓練；原始資料本身不會產生預測曲線。')
     else:
         labels='、'.join(sorted(selected.XYZ.unique()))
         st.caption(f'來源：{bundle.get("source_label", "專題預先訓練結果" if bundle.get("prepared") else st.session_state.get("source", "結果"))}｜分類：{labels}。'+
-                   ('' if single_series else '區間上下界與 P50 均取各門市／部門的平均值。'))
+                   ('' if single_series else '區間上下界與 P50 為各門市／部門分位數加總，僅供參考。'))
         st.caption('每圖 MIS 使用三模型共同有效的逐筆樣本；同一 alpha 下越低越好。實線＝實績，彩線＝P50，陰影＝區間，◆＝節慶。')
         if bundle.get('archive_result'):
             st.caption('壓縮檔保留原始分位數：LightGBM 有 297 筆下界高於上界，MIS 依原始端點計算；XYZ 分群檔有 321 個序列缺少 CV，分類沿用預測檔標籤。')
@@ -279,7 +280,7 @@ def render_audit():
 
 
 def render_alpha():
-    st.caption('alpha 為雙尾總機率，名目預測區間水準＝1−alpha。覆蓋率以逐筆門市／部門／週的實績落在上下界內的比例計算，套用上方門市、部門與日期篩選；不是平均圖帶的覆蓋率。')
+    st.caption('alpha 為雙尾總機率，名目預測區間水準＝1−alpha。覆蓋率以逐筆門市／部門／週的實績落在上下界內的比例計算，套用上方門市、部門與日期篩選；不是加總圖帶的覆蓋率。')
     metrics=scope_metrics
     st.caption('MIS 同時考慮區間寬度與落在區間外的懲罰。非有限值不納入共同樣本；交叉端點按輸入原值計分，筆數列於表中。')
     if metrics.empty:st.info('尚無可評估的實績與預測區間。')
