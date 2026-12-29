@@ -11,29 +11,45 @@ HOLIDAY = '#C14D67'
 
 
 STYLE = f"""<style>
-html, body, [data-testid="stApp"] {{font-family:'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif; color:{INK}; font-variant-numeric:tabular-nums}}
-[data-testid="stAppViewContainer"] {{background:{CANVAS}}}
-.block-container {{max-width:1810px;padding-top:5rem;padding-bottom:1.2rem}}
-[data-testid="stVerticalBlock"] {{gap:.32rem}}
+:root {{--forecast-ink:{INK};--forecast-muted:{MUTED};--forecast-line:{LINE};--forecast-accent:#B87528;--forecast-ring:#D69B54}}
+html, body, [data-testid="stApp"] {{font-family:'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif;color:{INK};font-variant-numeric:tabular-nums}}
+[data-testid="stAppViewContainer"] {{background:radial-gradient(circle at 90% 0%,#FBEFD9 0,transparent 27rem),linear-gradient(180deg,#F6F9FC 0%,#EDF3F7 100%)}}
+.block-container {{max-width:1680px;padding-top:5.2rem;padding-bottom:2rem}}
+[data-testid="stVerticalBlock"] {{gap:.44rem}}
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{gap:.62rem}}
-[data-testid="stSidebar"] {{background:#ECF2F6;border-right:1px solid {LINE}}}
-[data-testid="stPlotlyChart"] {{background:{PAPER};border:1px solid #C5D6E2;border-radius:12px;padding:.55rem .65rem;box-shadow:0 8px 24px rgba(24,48,71,.07)}}
-[data-baseweb="tab-list"] button {{font-size:.9rem;font-weight:600}}
-[data-testid="stSelectbox"] label,[data-testid="stSlider"] label {{font-weight:600;color:{INK}}}
-[data-testid="stSelectbox"] [data-baseweb="select"]>div {{background:{PAPER};border-color:#C7D5DF}}
-[data-testid="stSelectbox"] [data-baseweb="select"]>div:focus-within {{box-shadow:0 0 0 2px #70A9C8}}
-.forecast-heading {{border-left:4px solid #2868A8;padding:.08rem 0 .08rem .9rem;margin:.15rem 0 .6rem}}
-.forecast-heading h1 {{font-size:1.85rem;line-height:1.2;letter-spacing:-.035em;margin:0;color:{INK};font-weight:750}}
-.forecast-heading p {{color:{MUTED};font-size:.94rem;line-height:1.45;margin:.35rem 0 0}}
-.forecast-strip {{display:flex;align-items:stretch;flex-wrap:wrap;background:{PAPER};border:1px solid {LINE};border-radius:7px;margin:.25rem 0 .45rem}}
-.forecast-strip .metric {{min-width:145px;flex:1;padding:.52rem .8rem;border-left:1px solid {LINE}}}
-.forecast-strip .metric:first-child {{border-left:0;flex:1.2}}
-.forecast-strip .metric span {{display:block;color:{MUTED};font-size:.82rem;line-height:1.3}}
-.forecast-strip .metric strong {{display:block;color:{INK};font-size:1.2rem;font-weight:700;line-height:1.45}}
-.forecast-strip .metric strong b {{font-weight:700}}
-.forecast-strip .metric small {{display:block;color:{MUTED};font-size:.78rem}}
+[data-testid="stSidebar"] {{background:#F8FAFC;border-right:1px solid {LINE}}}
+[data-testid="stPlotlyChart"] {{background:{PAPER};border:1px solid #CBD8E2;border-radius:18px;padding:.8rem;box-shadow:0 14px 36px rgba(24,48,71,.07)}}
+[data-testid="stMetric"] {{height:100%;background:{PAPER};border:1px solid {LINE};border-radius:14px;padding:.85rem 1rem;box-shadow:0 5px 18px rgba(24,48,71,.04);transition:transform .18s ease,box-shadow .18s ease}}
+[data-testid="stMetric"]:hover {{transform:translateY(-2px);box-shadow:0 12px 28px rgba(24,48,71,.1)}}
+[data-testid="stMetricLabel"] {{color:{MUTED};font-weight:650}}
+[data-testid="stMetricValue"] {{font-size:1.38rem;color:{INK};font-weight:750;letter-spacing:-.035em}}
+[data-baseweb="tab-list"] {{gap:.35rem;border-bottom:1px solid {LINE};padding-bottom:.15rem}}
+[data-baseweb="tab-list"] button {{font-size:.88rem;font-weight:650;border-radius:9px 9px 0 0;transition:background .18s ease,color .18s ease}}
+[data-baseweb="tab-list"] button:hover {{background:#EAF1F6}}
+[data-baseweb="tab-list"] button[aria-selected="true"] {{color:#9C5E15;background:#FFF7EA}}
+[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stRadio"] label {{font-weight:650;color:{INK}}}
+[data-testid="stSelectbox"] [data-baseweb="select"]>div {{background:{PAPER};border-color:#C7D5DF;border-radius:10px}}
+[data-testid="stSelectbox"] [data-baseweb="select"]>div:focus-within {{box-shadow:0 0 0 2px var(--forecast-ring)}}
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button {{border-radius:10px;font-weight:650;transition:transform .18s ease,box-shadow .18s ease}}
+[data-testid="stButton"] button:hover,[data-testid="stDownloadButton"] button:hover {{transform:translateY(-1px);box-shadow:0 6px 16px rgba(24,48,71,.12)}}
+[data-testid="stDataFrame"],[data-testid="stExpander"] {{border-radius:12px;overflow:hidden}}
+.forecast-heading {{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(115deg,#122C42 0%,#1B4660 68%,#315C69 100%);border:1px solid #214D62;border-radius:19px;padding:1.25rem 1.55rem;margin:.3rem 0 1rem;box-shadow:0 16px 38px rgba(18,44,66,.16);animation:forecast-rise .55s ease both}}
+.forecast-heading::before {{content:"";position:absolute;z-index:-1;inset:-90% -15% auto auto;width:31rem;height:31rem;border-radius:50%;background:radial-gradient(circle,rgba(255,194,103,.25),rgba(255,194,103,0) 68%);animation:forecast-glow 8s ease-in-out infinite alternate}}
+.forecast-heading::after {{content:"";position:absolute;z-index:-1;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:26px 26px;mask-image:linear-gradient(90deg,transparent 35%,#000 100%)}}
+.forecast-eyebrow {{display:inline-flex;align-items:center;gap:.5rem;color:#FFD49B;font-size:.7rem;font-weight:750;letter-spacing:.15em;text-transform:uppercase;margin-bottom:.55rem}}
+.forecast-eyebrow::before {{content:"";width:.45rem;height:.45rem;border-radius:50%;background:#F5B95C;box-shadow:0 0 0 4px rgba(245,185,92,.16)}}
+.forecast-heading h1 {{position:relative;font-size:2rem;line-height:1.18;letter-spacing:-.04em;margin:0;color:#FFF;font-weight:780}}
+.forecast-heading p {{position:relative;color:#D5E4EB;font-size:.96rem;line-height:1.55;margin:.55rem 0 0}}
+.forecast-strip {{display:flex;align-items:stretch;flex-wrap:wrap;background:{PAPER};border:1px solid {LINE};border-radius:14px;margin:.35rem 0 .7rem;box-shadow:0 6px 24px rgba(24,48,71,.045)}}
+.forecast-strip .metric {{min-width:180px;flex:1;padding:.75rem 1rem;border-left:1px solid {LINE}}}
+.forecast-strip .metric:first-child {{border-left:0;flex:1.15}}
+.forecast-strip .metric span {{display:block;color:{MUTED};font-size:.8rem;line-height:1.3;font-weight:600}}
+.forecast-strip .metric strong {{display:block;color:{INK};font-size:1.27rem;font-weight:750;line-height:1.5;letter-spacing:-.025em}}
+.forecast-strip .metric small {{display:block;color:{MUTED};font-size:.76rem}}
 .forecast-note {{font-size:.84rem;color:{MUTED};line-height:1.5;margin:.15rem 0 .45rem}}
-@media(max-width:800px) {{.block-container {{padding:4.5rem .7rem 1rem}} .forecast-heading h1 {{font-size:1.25rem}} .forecast-strip .metric {{min-width:45%;border-top:1px solid {LINE}}} .forecast-strip .metric:nth-child(-n+2) {{border-top:0}}}}
+@keyframes forecast-rise {{from {{opacity:0;transform:translateY(10px)}}to {{opacity:1;transform:translateY(0)}}}}
+@keyframes forecast-glow {{from {{transform:translate(-10px,-8px);opacity:.7}}to {{transform:translate(18px,10px);opacity:1}}}}
+@media(max-width:800px) {{.block-container {{padding:4.8rem .7rem 1rem}} .forecast-heading {{padding:1rem 1.1rem}} .forecast-heading h1 {{font-size:1.45rem}} .forecast-strip .metric {{min-width:45%;border-top:1px solid {LINE}}} .forecast-strip .metric:nth-child(-n+2) {{border-top:0}}}}
 @media(prefers-reduced-motion:reduce) {{*,*::before,*::after {{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}}}
 </style>"""
 
@@ -44,7 +60,7 @@ def apply_theme(st):
 
 def heading(st, title, description):
     st.markdown(
-        f'<div class="forecast-heading"><h1>{escape(title)}</h1>'
+        f'<div class="forecast-heading"><span class="forecast-eyebrow">Walmart · Forecast Intelligence</span><h1>{escape(title)}</h1>'
         f'<p>{escape(description)}</p></div>', unsafe_allow_html=True)
 
 
