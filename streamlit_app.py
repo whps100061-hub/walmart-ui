@@ -199,13 +199,13 @@ if training_mode:
 else:
     start=dates[0]
     weeks=52
-    history_weeks=8
+    history_weeks=91
     density=filters[2].selectbox('圖表密度',['標準檢視','放大閱讀'])
 single_series=store is not None and dept is not None
 cutoff=bundle.get('audit',{}).get('config',{}).get('cutoff') or (predictions.Date.min() if not predictions.empty else config.cutoff)
 training_past=training_history(past,cutoff)
 if bundle.get('prepared'):
-    st.caption(f'訓練期 {training_history(history,cutoff).Date.nunique()} 週（圖中顯示預測前 {history_weeks} 週）｜測試期 {predictions.Date.nunique()} 週｜切分日 {cutoff}；圖中虛線為測試起點。')
+    st.caption(f'訓練期 {training_history(history,cutoff).Date.nunique()} 週｜測試期 {predictions.Date.nunique()} 週｜切分日 {cutoff}；圖中虛線為測試起點。')
 display_dates=[d for d in dates if d>=start][:weeks]
 exported=selected if len(display_dates)==len(dates) else selected[selected.Date.isin(display_dates)]
 scope_metrics=coverage_table(exported)
