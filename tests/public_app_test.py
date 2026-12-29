@@ -18,7 +18,8 @@ class PublicAppTests(unittest.TestCase):
         self.assertEqual(mode.value, '專題已訓練結果')
         self.assertEqual(len(app.get('file_uploader')), 0)
         self.assertFalse(any(item.label == '開始三模型訓練' for item in app.button))
-        self.assertGreaterEqual(len(app.get('plotly_chart')), 4)
+        self.assertGreaterEqual(len(app.get('plotly_chart')), 2)
+        self.assertTrue(any('LightGBM 決策主頁' in item.value for item in app.subheader))
 
         alpha = next(item for item in app.select_slider if item.label == 'alpha')
         self.assertEqual(list(alpha.options), ['0.1', '0.2', '0.3', '0.4'])

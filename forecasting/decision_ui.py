@@ -132,7 +132,7 @@ def render_inventory_limit(st):
     st.caption('P90 是週需求分位數，不等於安全庫存；多週 P90 也不能直接相加當作保護期間的 P90。')
 
 
-def render_weekly_detail(st, frame):
+def render_weekly_detail(st, frame, models=None):
     """A real observation-level reading of the bands for one Store/Dept."""
     if frame.empty or frame[['Store', 'Dept']].drop_duplicates().shape[0] != 1:
         return
@@ -141,7 +141,8 @@ def render_weekly_detail(st, frame):
     row = frame[frame.Date.eq(week)].iloc[0]
     records = []
     low_q, _, high_q = int(alpha * 50), 50, int(100 - alpha * 50)
-    for model, name in MODELS.items():
+    for model in (MODELS if models is None else models):
+        name = MODELS[model]
         low, mid, high = columns(model, alpha)
         if not {low, mid, high} <= set(row.index):
             continue

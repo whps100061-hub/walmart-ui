@@ -48,7 +48,7 @@ def heading(st, title, description):
         f'<p>{escape(description)}</p></div>', unsafe_allow_html=True)
 
 
-def coverage_strip(st, alpha, metrics):
+def coverage_strip(st, alpha, metrics, models=None):
     """Compact score ledger; only observation-level coverage is shown here."""
     if metrics.empty:
         return
@@ -56,6 +56,8 @@ def coverage_strip(st, alpha, metrics):
     cells = [f'<div class="metric"><span>名目區間</span><strong>{1-alpha:.0%}</strong>'
              f'<small>P{alpha*50:g}–P{100-alpha*50:g} · alpha {alpha:g}</small></div>']
     for model, label in [('HW', 'STL + HW'), ('LGBM', 'LightGBM'), ('LSTM', 'LSTM')]:
+        if models is not None and model not in models:
+            continue
         row = overall[overall['模型'].eq(model)]
         if row.empty:
             continue
