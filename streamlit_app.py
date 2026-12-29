@@ -12,7 +12,7 @@ import streamlit as st
 from forecasting import charts, theme
 from importlib import reload
 
-if not getattr(charts, 'SHOW_COVERAGE', False):
+if not getattr(charts, 'SHARED_METRICS', False):
     reload(charts)
 if not hasattr(theme, 'COVERAGE_SCOPE'):
     reload(theme)
@@ -207,7 +207,8 @@ training_past=training_history(past,cutoff)
 if bundle.get('prepared'):
     st.caption(f'訓練期 {training_history(history,cutoff).Date.nunique()} 週｜測試期 {predictions.Date.nunique()} 週｜切分日 {cutoff}；圖中虛線為測試起點。')
 display_dates=[d for d in dates if d>=start][:weeks]
-exported=selected[selected.Date.isin(display_dates)] if not selected.empty else selected
+exported=selected if len(display_dates)==len(dates) else selected[selected.Date.isin(display_dates)]
+scope_metrics=coverage_table(exported)
 decision_scores=performance_table(exported)
 if catalog.empty:
     st.info('請先確認原始資料或載入預測結果，門市／部門選單才會有可查詢編號。')
@@ -228,7 +229,7 @@ def forecast_chart(models, key):
                       else (720 if len(models)==1 and density=='標準檢視' else 900 if len(models)==1
                             else 640 if density=='標準檢視' else 800))
         st.plotly_chart(matrix(selected,training_past,start if start!='尚無資料' else None,
-                               weeks,history_weeks,graph_height,groups=groups,models=models),
+                               weeks,history_weeks,graph_height,groups=groups,models=models,metrics=scope_metrics),
                         width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':False},key=key)
         st.caption('單一門市／部門縱軸固定 0–80K（千美元）；超出刻度的數值仍保留於逐週表。' if single_series
                    else '整體與 XYZ 顯示每週各門市／部門的平均銷售額，縱軸為 0–80K（美元）。')
@@ -279,7 +280,7 @@ def render_audit():
 
 def render_alpha():
     st.caption('alpha 為雙尾總機率，名目預測區間水準＝1−alpha。覆蓋率以逐筆門市／部門／週的實績落在上下界內的比例計算，套用上方門市、部門與日期篩選；不是平均圖帶的覆蓋率。')
-    metrics=coverage_table(exported)
+    metrics=scope_metrics
     st.caption('MIS 同時考慮區間寬度與落在區間外的懲罰。非有限值不納入共同樣本；交叉端點按輸入原值計分，筆數列於表中。')
     if metrics.empty:st.info('尚無可評估的實績與預測區間。')
     else:
@@ -309,8 +310,10 @@ def render_alpha():
 def decision_page():
     st.subheader('LightGBM 決策主頁')
     if not selected.empty:
-        overall=predictions[predictions.Date.isin(display_dates)]
-        coverage_strip(st,frame_alpha(overall),coverage_table(overall),models=('LGBM',),scope='整體')
+        overall_metrics=scope_metrics
+        if store is not None or dept is not None:
+            overall_metrics=coverage_table(predictions[predictions.Date.isin(display_dates)])
+        coverage_strip(st,frame_alpha(selected),overall_metrics,models=('LGBM',),scope='整體')
         score=(decision_scores[(decision_scores['分群']=='整體')&(decision_scores['模型']=='LGBM')]
                if not decision_scores.empty else decision_scores)
         if not score.empty:
@@ -330,7 +333,7 @@ def comparison_page():
     st.subheader('三模型對比')
     st.caption('STL + HW、LightGBM、LSTM 使用相同門市、部門、alpha 與測試週範圍。')
     if not selected.empty:
-        coverage_strip(st,frame_alpha(selected),coverage_table(exported))
+        coverage_strip(st,frame_alpha(selected),scope_metrics)
     labels=['單一門市／部門三模型' if single_series else '12 圖三模型總覽','模型績效','模型選擇']
     if bundle.get('archive_result'):labels.append('Colab 原始輸出')
     tabs=st.tabs(labels)

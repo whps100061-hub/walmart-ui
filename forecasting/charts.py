@@ -9,7 +9,7 @@ from forecasting.theme import INK,MUTED,LINE,PAPER,MODEL_COLORS,HOLIDAY
 GROUPS=['整體','X','Y','Z']
 COLORS=MODEL_COLORS
 BANDS={'HW':'rgba(40,104,168,.27)','LGBM':'rgba(184,117,40,.27)','LSTM':'rgba(8,127,121,.27)'}
-SHOW_COVERAGE=True
+SHARED_METRICS=True
 SERIES_Y_MAX=80_000
 
 
@@ -34,7 +34,7 @@ def weekly(frame,model):
     return result.reset_index()
 
 
-def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=720,groups=None,models=None):
+def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=720,groups=None,models=None,metrics=None):
     """Show selected model columns and scope rows on a common time window."""
     shown_groups=list(GROUPS if groups is None else groups)
     if not shown_groups or any(group not in GROUPS for group in shown_groups):
@@ -54,7 +54,7 @@ def matrix(predictions,history=None,start=None,weeks=13,history_weeks=12,height=
         dates=sorted(frame.Date.unique());start=start or dates[0]
         target_dates=[d for d in dates if d>=start][:weeks]
         frame=frame[frame.Date.isin(target_dates)]
-    scores=coverage_table(frame)
+    scores=coverage_table(frame) if metrics is None else metrics
     for row,group in enumerate(shown_groups,1):
         axis_name='yaxis'+('' if row==1 else str((row-1)*model_count+1))
         domain=fig.layout[axis_name].domain
