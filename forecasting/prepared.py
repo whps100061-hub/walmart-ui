@@ -17,9 +17,13 @@ def load(alpha):
     entries = levels()
     if alpha not in PUBLIC_ALPHAS or alpha not in entries:
         raise ValueError(f'alpha={alpha:g} 尚無已發布結果。')
+    if alpha == .2:
+        from forecasting.archive_results import load as load_archive
+        return load_archive()
     entry = entries[alpha]
     frame = pd.read_parquet(DATA / entry['file'])
     history = pd.read_parquet(DATA / 'history.parquet')
     return {'predictions': frame.to_dict('records'), 'history': history.to_dict('records'),
             'audit': entry['audit'], 'source_sha256': entry['source_sha256'],
-            'importance': [], 'pending_targets': [], 'prepared': True}
+            'importance': [], 'pending_targets': [], 'prepared': True,
+            'source_label': f'本機既有 alpha={alpha:g} 訓練結果'}
