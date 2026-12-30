@@ -169,8 +169,6 @@ if not bundle and base_bundle.get('predictions'):
 if source_mode=='專題已訓練結果':
     if bundle.get('archive_result'):
         st.caption('目前來源：2026-12-29 Colab 壓縮檔三模型共同樣本預測（alpha=0.2）；訓練期 91 週實績由本機既有資料補入，測試期逐筆實績已核對一致。')
-    elif bundle:
-        st.warning(f'alpha={alpha:g}：壓縮檔未提供此水準，改用本機既有訓練結果。它與壓縮檔 alpha=0.2 的模型輸出不同，不視為同批跨 alpha 比較。')
 predictions=pd.DataFrame(bundle.get('predictions',[]))
 history=pd.DataFrame(bundle.get('history',[]))
 catalog=scope_catalog(pd.DataFrame(base_bundle.get('predictions',[])),pd.DataFrame(base_bundle.get('history',[])),tables)
